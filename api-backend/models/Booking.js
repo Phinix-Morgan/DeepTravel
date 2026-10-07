@@ -122,6 +122,11 @@ const bookingSchema = new mongoose.Schema(
       default: "pending",
       index: true,
     },
+
+    expiresAt: {
+      type: Date,
+      default: null,
+    },
   },
   {
     timestamps: true,
@@ -168,6 +173,11 @@ bookingSchema.index({
 bookingSchema.index({
   departure: 1,
   status: 1,
+});
+
+bookingSchema.index({
+  status: 1,
+  expiresAt: 1,
 });
 
 // --------------------------------------------------

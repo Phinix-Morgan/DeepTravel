@@ -3,6 +3,9 @@ const mongoose = require("mongoose");
 const CustomTripRequest = require("../models/CustomTripRequest");
 const Booking = require("../models/Booking");
 const Departure = require("../models/Departure");
+const {
+  getBookingExpiryDate,
+} = require("../utils/bookingExpiry");
 
 // --------------------------------------------------
 // Accept Custom Trip Quote & Create Booking
@@ -200,6 +203,8 @@ const acceptCustomTripQuote = async (req, res) => {
             totalPrice:
               customTripRequest.quotedTotalPrice,
             status: "pending",
+            expiresAt:
+              getBookingExpiryDate(),
           },
         ],
         {

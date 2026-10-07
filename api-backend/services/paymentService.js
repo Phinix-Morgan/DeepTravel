@@ -1,4 +1,5 @@
 const crypto = require("crypto");
+const mongoose = require("mongoose");
 
 const Payment = require("../models/Payment");
 const Booking = require("../models/Booking");
@@ -73,6 +74,32 @@ const createPaymentOrder = async ({
   ) {
     const error = new Error(
       "This booking has already been confirmed."
+    );
+
+    error.statusCode = 400;
+
+    throw error;
+  }
+
+  if (
+    booking.status !==
+    "pending"
+  ) {
+    const error = new Error(
+      "This booking is not currently pending payment."
+    );
+
+    error.statusCode = 400;
+
+    throw error;
+  }
+
+  if (
+    booking.expiresAt !== null &&
+    booking.expiresAt <= new Date()
+  ) {
+    const error = new Error(
+      "This booking payment window has expired."
     );
 
     error.statusCode = 400;
@@ -460,88 +487,6 @@ const confirmRazorpayPayment =
     });
 
     // --------------------------------------------------
-    // Find Booking
-    // --------------------------------------------------
-
-    const booking =
-      await Booking.findOne({
-        _id:
-          payment.booking,
-
-        user: userId,
-      });
-
-    if (!booking) {
-      const error = new Error(
-        "Booking associated with this payment was not found."
-      );
-
-      error.statusCode = 404;
-
-      throw error;
-    }
-
-    // --------------------------------------------------
-    // Validate Booking Status
-    // --------------------------------------------------
-
-    if (
-      booking.status ===
-      "cancelled"
-    ) {
-      const error = new Error(
-        "Payment cannot be completed for a cancelled booking."
-      );
-
-      error.statusCode = 400;
-
-      throw error;
-    }
-
-    if (
-      booking.status ===
-      "completed"
-    ) {
-      const error = new Error(
-        "Payment cannot be completed for a completed booking."
-      );
-
-      error.statusCode = 400;
-
-      throw error;
-    }
-
-    if (
-      booking.status ===
-      "confirmed"
-    ) {
-      const error = new Error(
-        "This booking has already been confirmed."
-      );
-
-      error.statusCode = 409;
-
-      throw error;
-    }
-
-    // --------------------------------------------------
-    // Final Amount Integrity Check
-    // --------------------------------------------------
-
-    if (
-      payment.amount !==
-      booking.totalPrice
-    ) {
-      const error = new Error(
-        "Payment amount does not match the booking total."
-      );
-
-      error.statusCode = 409;
-
-      throw error;
-    }
-
-    // --------------------------------------------------
     // Fetch Razorpay Order
     // --------------------------------------------------
 
@@ -688,69 +633,171 @@ const confirmRazorpayPayment =
     }
 
     // --------------------------------------------------
-    // Mark Internal Payment As Paid
+    // Final database-state validation and booking confirmation
+    // must happen inside a short transaction to guard against
+    // concurrent expiration cleanup.
     // --------------------------------------------------
 
-    payment.status =
-      "paid";
+    const session =
+      await mongoose.startSession();
 
-    payment.providerPaymentId =
-      razorpayPaymentId;
+    try {
+      session.startTransaction();
 
-    payment.providerSignature =
-      razorpaySignature;
+      const latestPayment =
+        await Payment.findOne({
+          _id: paymentId,
+          user: userId,
+          provider: "razorpay",
+        }).session(session);
 
-    payment.paidAt =
-      new Date();
-
-    await payment.save();
-
-    // --------------------------------------------------
-    // Confirm Booking
-    // --------------------------------------------------
-
-    booking.status =
-      "confirmed";
-
-    await booking.save();
-
-    // --------------------------------------------------
-    // Return Populated Data
-    // --------------------------------------------------
-
-    const updatedPayment =
-      await Payment.findById(
-        payment._id
-      )
-        .populate(
-          "booking",
-          "bookingReference tourPackage departure travelers pricePerPersonAtBooking totalPrice status createdAt"
-        )
-        .populate(
-          "user",
-          "name email"
+      if (!latestPayment) {
+        const error = new Error(
+          "Payment not found."
         );
 
-    const updatedBooking =
-      await Booking.findById(
-        booking._id
-      )
-        .populate(
-          "tourPackage",
-          "title description imageUrl duration pricePerPerson"
-        )
-        .populate(
-          "departure",
-          "departureDate capacity bookedSeats status"
+        error.statusCode = 404;
+
+        throw error;
+      }
+
+      if (
+        latestPayment.status !==
+        "pending"
+      ) {
+        const error = new Error(
+          "This payment is no longer pending."
         );
 
-    return {
-      payment:
-        updatedPayment,
+        error.statusCode = 409;
 
-      booking:
-        updatedBooking,
-    };
+        throw error;
+      }
+
+      const latestBooking =
+        await Booking.findOne({
+          _id: latestPayment.booking,
+          user: userId,
+        }).session(session);
+
+      if (!latestBooking) {
+        const error = new Error(
+          "Booking associated with this payment was not found."
+        );
+
+        error.statusCode = 404;
+
+        throw error;
+      }
+
+      if (
+        latestBooking.status !==
+        "pending"
+      ) {
+        const error = new Error(
+          "Payment cannot be completed for a booking that is no longer pending."
+        );
+
+        error.statusCode = 400;
+
+        throw error;
+      }
+
+      if (
+        latestBooking.expiresAt !==
+          null &&
+        latestBooking.expiresAt <=
+          new Date()
+      ) {
+        const error = new Error(
+          "This booking payment window has expired."
+        );
+
+        error.statusCode = 400;
+
+        throw error;
+      }
+
+      if (
+        latestPayment.amount !==
+        latestBooking.totalPrice
+      ) {
+        const error = new Error(
+          "Payment amount does not match the booking total."
+        );
+
+        error.statusCode = 409;
+
+        throw error;
+      }
+
+      latestPayment.status =
+        "paid";
+
+      latestPayment.providerPaymentId =
+        razorpayPaymentId;
+
+      latestPayment.providerSignature =
+        razorpaySignature;
+
+      latestPayment.paidAt =
+        new Date();
+
+      await latestPayment.save({
+        session,
+      });
+
+      latestBooking.status =
+        "confirmed";
+
+      await latestBooking.save({
+        session,
+      });
+
+      await session.commitTransaction();
+
+      const updatedPayment =
+        await Payment.findById(
+          latestPayment._id
+        )
+          .populate(
+            "booking",
+            "bookingReference tourPackage departure travelers pricePerPersonAtBooking totalPrice status createdAt"
+          )
+          .populate(
+            "user",
+            "name email"
+          );
+
+      const updatedBooking =
+        await Booking.findById(
+          latestBooking._id
+        )
+          .populate(
+            "tourPackage",
+            "title description imageUrl duration pricePerPerson"
+          )
+          .populate(
+            "departure",
+            "departureDate capacity bookedSeats status"
+          );
+
+      return {
+        payment:
+          updatedPayment,
+
+        booking:
+          updatedBooking,
+      };
+    } catch (error) {
+      if (session.inTransaction()) {
+        await session.abortTransaction();
+      }
+
+      throw error;
+    } finally {
+      await session.endSession();
+    }
   };
 
 // --------------------------------------------------

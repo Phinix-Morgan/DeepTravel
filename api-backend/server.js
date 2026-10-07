@@ -17,6 +17,9 @@ const paymentRoutes = require("./routes/payments");
 
 const departureRoutes =
   require("./routes/departures");
+const {
+  expirePendingBookings,
+} = require("./services/bookingCancellationService");
 
 const app = express();
 
@@ -55,10 +58,29 @@ app.use(cookieParser());
 // Database
 // --------------------------------------------------
 
+const startPendingBookingExpirationMonitor = () => {
+  const checkIntervalMs = 60 * 1000;
+
+  const runCleanup = async () => {
+    try {
+      await expirePendingBookings();
+    } catch (error) {
+      console.error(
+        "Pending booking expiration cleanup failed:",
+        error
+      );
+    }
+  };
+
+  runCleanup();
+  setInterval(runCleanup, checkIntervalMs);
+};
+
 mongoose
   .connect(process.env.MONGO_URI)
   .then(() => {
     console.log("MongoDB Connected");
+    startPendingBookingExpirationMonitor();
   })
   .catch((error) => {
     console.error(

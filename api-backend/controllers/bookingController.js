@@ -3,6 +3,9 @@ const mongoose = require("mongoose");
 const Booking = require("../models/Booking");
 const TourPackage = require("../models/TourPackage");
 const Departure = require("../models/Departure");
+const {
+  getBookingExpiryDate,
+} = require("../utils/bookingExpiry");
 
 // --------------------------------------------------
 // Create Normal Tour Package Booking
@@ -270,6 +273,8 @@ const createBooking = async (req, res) => {
             totalPrice,
 
             status: "pending",
+            expiresAt:
+              getBookingExpiryDate(),
           },
         ],
         {
