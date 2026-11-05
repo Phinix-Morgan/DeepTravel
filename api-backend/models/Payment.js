@@ -58,6 +58,27 @@ const paymentSchema = new mongoose.Schema(
     },
 
     // --------------------------------------------------
+    // Refund Status
+    // --------------------------------------------------
+    // Tracks the lifecycle of a payment refund separately from
+    // the captured payment status so that a booking can be
+    // cancelled while a refund is still processing.
+    // --------------------------------------------------
+
+    refundStatus: {
+      type: String,
+      enum: [
+        "not_requested",
+        "requested",
+        "processing",
+        "succeeded",
+        "failed",
+      ],
+      default: "not_requested",
+      index: true,
+    },
+
+    // --------------------------------------------------
     // Payment Provider
     // --------------------------------------------------
 
@@ -114,6 +135,39 @@ const paymentSchema = new mongoose.Schema(
 
     refundedAt: {
       type: Date,
+      default: null,
+    },
+
+    refundRequestedAt: {
+      type: Date,
+      default: null,
+    },
+
+    refundCompletedAt: {
+      type: Date,
+      default: null,
+    },
+
+    refundFailedAt: {
+      type: Date,
+      default: null,
+    },
+
+    refundAmount: {
+      type: Number,
+      min: 0,
+      default: null,
+    },
+
+    providerRefundId: {
+      type: String,
+      trim: true,
+      default: null,
+    },
+
+    refundFailureReason: {
+      type: String,
+      trim: true,
       default: null,
     },
   },

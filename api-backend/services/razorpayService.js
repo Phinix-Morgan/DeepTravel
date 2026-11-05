@@ -86,6 +86,49 @@ const fetchRazorpayPayment = async (
 };
 
 // --------------------------------------------------
+// Refund Razorpay Payment
+// --------------------------------------------------
+
+// Refunds are issued in the currency of the
+// original payment, so no currency is sent.
+// The refund endpoint only accepts amount,
+// speed, notes and receipt.
+
+const createRazorpayRefund = async ({
+  paymentId,
+  amount,
+  notes = {},
+  receipt = null,
+}) => {
+  if (!paymentId) {
+    throw new Error(
+      "Razorpay payment ID is required for a refund."
+    );
+  }
+
+  if (
+    typeof amount !== "number" ||
+    !Number.isFinite(amount) ||
+    amount <= 0
+  ) {
+    throw new Error(
+      "Invalid refund amount."
+    );
+  }
+
+  const client = getRazorpayClient();
+
+  return client.payments.refund(
+    paymentId,
+    {
+      amount,
+      notes,
+      receipt,
+    }
+  );
+};
+
+// --------------------------------------------------
 // Exports
 // --------------------------------------------------
 
@@ -97,4 +140,5 @@ module.exports = {
   createRazorpayOrder,
   fetchRazorpayOrder,
   fetchRazorpayPayment,
+  createRazorpayRefund,
 };

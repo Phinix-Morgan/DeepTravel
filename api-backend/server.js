@@ -19,6 +19,7 @@ const departureRoutes =
   require("./routes/departures");
 const {
   expirePendingBookings,
+  reconcilePendingRefunds,
 } = require("./services/bookingCancellationService");
 
 const app = express();
@@ -76,11 +77,45 @@ const startPendingBookingExpirationMonitor = () => {
   setInterval(runCleanup, checkIntervalMs);
 };
 
+// Only runs when Razorpay credentials are
+// configured so local development without
+// Razorpay stays quiet.
+
+const startRefundReconciliationMonitor = () => {
+  if (
+    !process.env.RAZORPAY_KEY_ID ||
+    !process.env.RAZORPAY_KEY_SECRET
+  ) {
+    return;
+  }
+
+  const firstRunDelayMs = 30 * 1000;
+  const checkIntervalMs = 5 * 60 * 1000;
+
+  const runReconciliation = async () => {
+    try {
+      await reconcilePendingRefunds();
+    } catch (error) {
+      console.error(
+        "Refund reconciliation sweep failed:",
+        error
+      );
+    }
+  };
+
+  setTimeout(runReconciliation, firstRunDelayMs);
+  setInterval(
+    runReconciliation,
+    checkIntervalMs
+  );
+};
+
 mongoose
   .connect(process.env.MONGO_URI)
   .then(() => {
     console.log("MongoDB Connected");
     startPendingBookingExpirationMonitor();
+    startRefundReconciliationMonitor();
   })
   .catch((error) => {
     console.error(
