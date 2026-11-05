@@ -62,17 +62,17 @@ DeepTravel (user-facing brand: **Hubsafari**) is a full-stack travel booking pla
 | Email | Nodemailer over SMTP |
 | Auth | JWT access tokens with refresh sessions, bcrypt, Google OAuth (google-auth-library) |
 | Security | helmet, express-rate-limit, strict CORS |
-| Hosting | Frontend on Vercel, backend on Render or any Node server |
+| Hosting | Both apps on Hostinger (frontend as static Apache hosting, backend as a Node.js app) |
 
 ---
 
 ## Architecture
 
 ```
-                     React SPA (Vercel)
+                      React SPA (Hostinger)
                      │  VITE_API_BASE_URL
                      ▼
-              Express REST API (Render)
+               Express REST API (Hostinger)
                      │
      ┌───────────────┼─────────────────────┐
      ▼               ▼                     ▼
@@ -350,8 +350,8 @@ Started automatically after MongoDB connects (and, for reconciliation, only when
 
 ## Deployment
 
-- **Frontend (Vercel):** build `frontend/` with `VITE_API_BASE_URL` and `VITE_RAZORPAY_KEY_ID` set to production values; the built SPA expects the API to be reachable over HTTPS.
-- **Backend (Render or any Node host):** set every backend variable from the table above, with `NODE_ENV=production` and `FRONTEND_URL` pointing to the deployed frontend origin. Razorpay keys must be live keys in production.
+- **Frontend (Hostinger, static Apache hosting):** build `frontend/` with `VITE_API_BASE_URL` and `VITE_RAZORPAY_KEY_ID` set to production values, then upload the contents of `dist/` into the domain's `public_html`. The bundled `public/.htaccess` rewrites all non-file requests to `index.html` so React Router deep links keep working; the API must be reachable over HTTPS.
+- **Backend (Hostinger, Node.js app or VPS):** set every backend variable from the table above, with `NODE_ENV=production` and `FRONTEND_URL` pointing to the deployed frontend origin. Razorpay keys must be live keys in production. Ensure the Node process is kept alive by the hosting panel's process manager and restart it after each code change.
 - Database changes introduced by this codebase are additive (new optional fields with defaults); no migrations are required.
 - Deploy order should keep the API and frontend in sync on the shared `VITE_API_BASE_URL` contract — endpoint paths documented above are the stable surface.
 
