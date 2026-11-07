@@ -128,6 +128,20 @@ function Navbar() {
           aria-label="Hubsafari home"
           onClick={closeMobileMenu}
         >
+          <img
+            className="navbar__brand-mark navbar__brand-mark--dark"
+            src="/logo-mark.png"
+            alt=""
+            aria-hidden="true"
+          />
+
+          <img
+            className="navbar__brand-mark navbar__brand-mark--light"
+            src="/logo-mark-light.png"
+            alt=""
+            aria-hidden="true"
+          />
+
           <span className="navbar__wordmark">
             HUBSAFARI
           </span>

@@ -61,6 +61,32 @@
   transition: opacity 0.25s ease;
 }
 
+/*
+ * Brand mark from the H logo. Two variants of the same square
+ * emblem are rendered and toggled with display, because the
+ * overlay navbar needs white strokes over the hero photo while
+ * the glass navbar needs dark strokes.
+ */
+
+.navbar__brand-mark {
+  display: block;
+
+  width: 22px;
+  height: 22px;
+}
+
+.navbar__brand-mark--light {
+  display: none;
+}
+
+.navbar--overlay .navbar__brand-mark--dark {
+  display: none;
+}
+
+.navbar--overlay .navbar__brand-mark--light {
+  display: block;
+}
+
 .navbar__brand:hover {
   opacity: 0.8;
 }
