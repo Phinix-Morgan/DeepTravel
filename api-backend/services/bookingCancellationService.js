@@ -79,6 +79,327 @@ async function expirePendingBookings(now = new Date()) {
   return expiredBookings.length;
 }
 
+// --------------------------------------------------
+// Refund Claim
+// --------------------------------------------------
+//
+// Atomically transitions a payment's refundStatus
+// from "not_requested" to "requested" so that only
+// one code path can own and submit a refund. Every
+// refund initiation must go through this claim;
+// submission then happens while holding the claim.
+// --------------------------------------------------
+
+async function claimPaymentForRefund(
+  paymentId,
+  {
+    refundAmount = null,
+    providerPaymentId = null,
+    requirePaidStatus = true,
+    session = null,
+  } = {}
+) {
+  const claimQuery = {
+    _id: paymentId,
+
+    provider: "razorpay",
+
+    $or: [
+      { refundStatus: "not_requested" },
+      { refundStatus: { $exists: false } },
+    ],
+  };
+
+  if (requirePaidStatus) {
+    claimQuery.status = "paid";
+  }
+
+  const claimUpdate = {
+    refundStatus: "requested",
+
+    refundRequestedAt: new Date(),
+
+    refundCompletedAt: null,
+
+    refundFailedAt: null,
+
+    refundFailureReason:
+      "Refund submission status is unknown until Razorpay responds; reconcile before retrying if this state remains.",
+
+    providerRefundId: null,
+  };
+
+  if (refundAmount !== null) {
+    claimUpdate.refundAmount = refundAmount;
+  }
+
+  if (providerPaymentId) {
+    claimUpdate.providerPaymentId =
+      providerPaymentId;
+  }
+
+  const claimOptions = { new: true };
+
+  if (session) {
+    claimOptions.session = session;
+  }
+
+  return Payment.findOneAndUpdate(
+    claimQuery,
+    { $set: claimUpdate },
+    claimOptions
+  );
+}
+
+// --------------------------------------------------
+// Submit Claimed Refund
+// --------------------------------------------------
+//
+// Submits a refund to Razorpay for a payment whose
+// refund this process claimed (refundStatus
+// "requested") and records the validated outcome.
+// Re-reads the payment first and refuses to submit
+// when another actor already moved the refund
+// forward, so a stale claim can never move money
+// twice.
+// --------------------------------------------------
+
+async function submitClaimedRefund(
+  claimedPayment,
+  { extraNotes = {}, receipt = null } = {}
+) {
+  const payment =
+    await Payment.findById(
+      claimedPayment._id
+    );
+
+  if (!payment) {
+    return {
+      action: "reconciliation_required",
+      refundStatus: "requested",
+      providerRefundId: null,
+      paymentId: claimedPayment._id,
+      requiresReconciliation: true,
+    };
+  }
+
+  if (
+    payment.refundStatus !==
+    "requested"
+  ) {
+    return {
+      action:
+        payment.refundStatus ===
+        "succeeded"
+          ? "refund_succeeded"
+          : "reconciliation_required",
+      refundStatus: payment.refundStatus,
+      providerRefundId:
+        payment.providerRefundId || null,
+      paymentId: payment._id,
+      requiresReconciliation:
+        payment.refundStatus !==
+        "succeeded",
+    };
+  }
+
+  if (!payment.providerPaymentId) {
+    payment.refundStatus = "failed";
+    payment.refundFailedAt = new Date();
+    payment.refundFailureReason =
+      "Missing Razorpay payment ID; refund cannot be initiated safely.";
+
+    await payment.save();
+
+    return {
+      action: "missing_provider_payment_id",
+      refundStatus: "failed",
+      paymentId: payment._id,
+    };
+  }
+
+  const refundAmount = Number(
+    payment.refundAmount != null
+      ? payment.refundAmount
+      : payment.amount
+  );
+
+  if (
+    !Number.isFinite(refundAmount) ||
+    refundAmount <= 0
+  ) {
+    payment.refundStatus = "failed";
+    payment.refundFailedAt = new Date();
+    payment.refundFailureReason =
+      "Refund amount is invalid or missing.";
+
+    await payment.save();
+
+    return {
+      action: "invalid_amount",
+      refundStatus: "failed",
+      paymentId: payment._id,
+    };
+  }
+
+  try {
+    const refund =
+      await createRazorpayRefund({
+        paymentId:
+          payment.providerPaymentId,
+
+        amount: Math.round(
+          refundAmount * 100
+        ),
+
+        notes: {
+          paymentId:
+            payment._id.toString(),
+
+          ...extraNotes,
+        },
+
+        receipt,
+      });
+
+    const responseMatchesRequest =
+      refund &&
+      typeof refund.id === "string" &&
+      refund.id.length > 0 &&
+      refund.payment_id ===
+        payment.providerPaymentId &&
+      refund.amount ===
+        Math.round(refundAmount * 100) &&
+      refund.currency ===
+        (payment.currency || "INR");
+
+    if (!responseMatchesRequest) {
+      payment.refundStatus =
+        "processing";
+      payment.providerRefundId =
+        refund && refund.id
+          ? refund.id
+          : null;
+      payment.refundFailureReason =
+        "Razorpay response could not be verified; provider reconciliation is required before any retry.";
+
+      await payment.save();
+
+      return {
+        action: "reconciliation_required",
+        refundStatus: "processing",
+        providerRefundId:
+          payment.providerRefundId,
+        paymentId: payment._id,
+        requiresReconciliation: true,
+      };
+    }
+
+    if (
+      refund &&
+      refund.status === "pending"
+    ) {
+      payment.refundStatus =
+        "processing";
+      payment.providerRefundId =
+        refund.id;
+      payment.refundRequestedAt =
+        payment.refundRequestedAt ||
+        new Date();
+      payment.refundFailureReason = null;
+
+      await payment.save();
+
+      return {
+        action: "pending_refund",
+        refundStatus: "processing",
+        providerRefundId:
+          refund.id || null,
+        paymentId: payment._id,
+      };
+    }
+
+    if (
+      refund &&
+      refund.status === "processed"
+    ) {
+      payment.status = "refunded";
+      payment.refundStatus =
+        "succeeded";
+      payment.providerRefundId =
+        refund.id;
+      payment.refundCompletedAt =
+        new Date();
+      payment.refundedAt =
+        payment.refundedAt ||
+        new Date();
+      payment.refundFailureReason = null;
+
+      await payment.save();
+
+      return {
+        action: "refund_succeeded",
+        refundStatus: "succeeded",
+        providerRefundId:
+          refund.id || null,
+        paymentId: payment._id,
+      };
+    }
+
+    if (
+      refund &&
+      refund.status === "failed"
+    ) {
+      payment.refundStatus = "failed";
+      payment.refundFailedAt =
+        new Date();
+      payment.refundFailureReason =
+        "Razorpay reported a terminal refund failure.";
+      payment.providerRefundId =
+        refund.id;
+
+      await payment.save();
+
+      return {
+        action: "refund_failed",
+        refundStatus: "failed",
+        providerRefundId:
+          payment.providerRefundId,
+        paymentId: payment._id,
+      };
+    }
+
+    payment.refundStatus =
+      "processing";
+    payment.refundFailureReason =
+      "Razorpay returned an unrecognized refund status; provider reconciliation is required before any retry.";
+
+    await payment.save();
+
+    return {
+      action: "reconciliation_required",
+      refundStatus: "processing",
+      providerRefundId:
+        payment.providerRefundId || null,
+      paymentId: payment._id,
+      requiresReconciliation: true,
+    };
+  } catch {
+    console.error(
+      "Razorpay refund outcome requires reconciliation.",
+      { paymentId: payment._id.toString() }
+    );
+
+    return {
+      action: "reconciliation_required",
+      refundStatus: "requested",
+      providerRefundId: null,
+      paymentId: payment._id,
+      requiresReconciliation: true,
+    };
+  }
+}
+
 async function initiateRefundForPaidBooking(booking) {
   if (!booking || !booking._id) {
     return null;
@@ -176,30 +497,11 @@ async function initiateRefundForPaidBooking(booking) {
     };
   }
 
-  const claimedPayment = await Payment.findOneAndUpdate(
-    {
-      _id: payment._id,
-      status: "paid",
-      provider: "razorpay",
-      $or: [
-        { refundStatus: "not_requested" },
-        { refundStatus: { $exists: false } },
-      ],
-    },
-    {
-      $set: {
-        refundStatus: "requested",
-        refundRequestedAt: new Date(),
-        refundAmount,
-        refundCompletedAt: null,
-        refundFailedAt: null,
-        refundFailureReason:
-          "Refund submission status is unknown until Razorpay responds; reconcile before retrying if this state remains.",
-        providerRefundId: null,
-      },
-    },
-    { new: true }
-  );
+  const claimedPayment =
+    await claimPaymentForRefund(
+      payment._id,
+      { refundAmount }
+    );
 
   if (!claimedPayment) {
     const latestPayment = await Payment.findById(payment._id);
@@ -214,130 +516,22 @@ async function initiateRefundForPaidBooking(booking) {
     };
   }
 
-  try {
-    const refund = await createRazorpayRefund({
-      paymentId: claimedPayment.providerPaymentId,
-      amount: Math.round(refundAmount * 100),
-      notes: {
-        bookingId: booking._id.toString(),
-        bookingReference: booking.bookingReference || "",
-        paymentId: claimedPayment._id.toString(),
-        cancellation: "booking_cancellation",
+  return submitClaimedRefund(
+    claimedPayment,
+    {
+      extraNotes: {
+        bookingId:
+          booking._id.toString(),
+        bookingReference:
+          booking.bookingReference || "",
+        cancellation:
+          "booking_cancellation",
       },
       receipt: booking.bookingReference
         ? `refund_${booking.bookingReference}`
         : `refund_${claimedPayment._id.toString()}`,
-    });
-
-    const finalPayment = await Payment.findById(claimedPayment._id);
-
-    if (!finalPayment) {
-      return {
-        action: "reconciliation_required",
-        refundStatus: "requested",
-        providerRefundId: refund && refund.id ? refund.id : null,
-        paymentId: claimedPayment._id,
-        requiresReconciliation: true,
-      };
     }
-
-    const responseMatchesRequest =
-      refund &&
-      typeof refund.id === "string" &&
-      refund.id.length > 0 &&
-      refund.payment_id === claimedPayment.providerPaymentId &&
-      refund.amount === Math.round(refundAmount * 100) &&
-      refund.currency === (claimedPayment.currency || "INR");
-
-    if (!responseMatchesRequest) {
-      finalPayment.refundStatus = "processing";
-      finalPayment.providerRefundId = refund && refund.id ? refund.id : null;
-      finalPayment.refundFailureReason =
-        "Razorpay response could not be verified; provider reconciliation is required before any retry.";
-      await finalPayment.save();
-
-      return {
-        action: "reconciliation_required",
-        refundStatus: "processing",
-        providerRefundId: finalPayment.providerRefundId,
-        paymentId: finalPayment._id,
-        requiresReconciliation: true,
-      };
-    }
-
-    if (refund && refund.status === "pending") {
-      finalPayment.refundStatus = "processing";
-      finalPayment.providerRefundId = refund.id;
-      finalPayment.refundRequestedAt = finalPayment.refundRequestedAt || new Date();
-      finalPayment.refundFailureReason = null;
-      await finalPayment.save();
-
-      return {
-        action: "pending_refund",
-        refundStatus: "processing",
-        providerRefundId: refund.id || null,
-        paymentId: finalPayment._id,
-      };
-    }
-
-    if (refund && refund.status === "processed") {
-      finalPayment.status = "refunded";
-      finalPayment.refundStatus = "succeeded";
-      finalPayment.providerRefundId = refund.id;
-      finalPayment.refundCompletedAt = new Date();
-      finalPayment.refundedAt = finalPayment.refundedAt || new Date();
-      finalPayment.refundFailureReason = null;
-      await finalPayment.save();
-
-      return {
-        action: "refund_succeeded",
-        refundStatus: "succeeded",
-        providerRefundId: refund.id || null,
-        paymentId: finalPayment._id,
-      };
-    }
-
-    if (refund && refund.status === "failed") {
-      finalPayment.refundStatus = "failed";
-      finalPayment.refundFailedAt = new Date();
-      finalPayment.refundFailureReason = "Razorpay reported a terminal refund failure.";
-      finalPayment.providerRefundId = refund.id;
-      await finalPayment.save();
-
-      return {
-        action: "refund_failed",
-        refundStatus: "failed",
-        providerRefundId: finalPayment.providerRefundId,
-        paymentId: finalPayment._id,
-      };
-    }
-
-    finalPayment.refundStatus = "processing";
-    finalPayment.refundFailureReason =
-      "Razorpay returned an unrecognized refund status; provider reconciliation is required before any retry.";
-    await finalPayment.save();
-
-    return {
-      action: "reconciliation_required",
-      refundStatus: "processing",
-      providerRefundId: finalPayment.providerRefundId || null,
-      paymentId: finalPayment._id,
-      requiresReconciliation: true,
-    };
-  } catch {
-    console.error(
-      "Razorpay refund outcome requires reconciliation.",
-      { paymentId: claimedPayment._id.toString() }
-    );
-
-    return {
-      action: "reconciliation_required",
-      refundStatus: "requested",
-      providerRefundId: null,
-      paymentId: claimedPayment._id,
-      requiresReconciliation: true,
-    };
-  }
+  );
 }
 
 async function triggerRefundForPaidBooking(booking) {
@@ -362,6 +556,138 @@ async function triggerRefundForPaidBooking(booking) {
 }
 
 // --------------------------------------------------
+// Refund Captured Payment After Rejected Verify
+// --------------------------------------------------
+//
+// Rescue path for money Razorpay already captured
+// when payment verification can no longer confirm
+// the booking (expired payment window, cancelled
+// booking, or terminal internal payment state).
+// The caller must hold provider-verified evidence
+// of capture before invoking this. The claim
+// precondition on refundStatus guarantees the
+// refund is owned by exactly one path, whatever
+// else is racing.
+// --------------------------------------------------
+
+async function refundCapturedPaymentAfterRejectedVerify({
+  paymentId,
+  razorpayPaymentId,
+  amount,
+  booking = null,
+}) {
+  const refundAmount =
+    Number(amount);
+
+  if (
+    !Number.isFinite(refundAmount) ||
+    refundAmount <= 0
+  ) {
+    await Payment.findByIdAndUpdate(
+      paymentId,
+      {
+        $set: {
+          refundStatus: "failed",
+          refundFailedAt: new Date(),
+          refundFailureReason:
+            "Captured payment could not be refunded automatically: refund amount is invalid or missing.",
+        },
+      }
+    );
+
+    return {
+      action: "invalid_amount",
+      refundStatus: "failed",
+      paymentId,
+    };
+  }
+
+  const claimedPayment =
+    await claimPaymentForRefund(
+      paymentId,
+      {
+        refundAmount,
+        providerPaymentId:
+          razorpayPaymentId,
+        requirePaidStatus: false,
+      }
+    );
+
+  if (!claimedPayment) {
+    const latestPayment =
+      await Payment.findById(
+        paymentId
+      );
+
+    if (
+      latestPayment &&
+      (latestPayment.refundStatus ===
+        "succeeded" ||
+        latestPayment.status ===
+          "refunded")
+    ) {
+      return {
+        action: "refund_succeeded",
+        refundStatus: "succeeded",
+        providerRefundId:
+          latestPayment.providerRefundId ||
+          null,
+        paymentId,
+      };
+    }
+
+    if (
+      latestPayment &&
+      latestPayment.refundStatus ===
+        "failed"
+    ) {
+      return {
+        action: "refund_failed",
+        refundStatus: "failed",
+        providerRefundId:
+          latestPayment.providerRefundId ||
+          null,
+        paymentId,
+      };
+    }
+
+    return {
+      action: "reconciliation_required",
+      refundStatus: latestPayment
+        ? latestPayment.refundStatus
+        : "processing",
+      providerRefundId:
+        latestPayment?.providerRefundId ||
+        null,
+      paymentId,
+      requiresReconciliation: true,
+    };
+  }
+
+  return submitClaimedRefund(
+    claimedPayment,
+    {
+      extraNotes: {
+        bookingId:
+          booking && booking._id
+            ? booking._id.toString()
+            : "",
+        bookingReference:
+          (booking &&
+            booking.bookingReference) ||
+          "",
+        cancellation:
+          "post_verification_rejection",
+      },
+      receipt:
+        booking && booking.bookingReference
+          ? `refund_${booking.bookingReference}`
+          : `refund_${claimedPayment._id.toString()}`,
+    }
+  );
+}
+
+// --------------------------------------------------
 // Refund Reconciliation
 // --------------------------------------------------
 //
@@ -372,10 +698,13 @@ async function triggerRefundForPaidBooking(booking) {
 // re-checks such payments against Razorpay and
 // resolves their recorded state.
 //
-// The sweep never creates refunds and never
-// retries from a terminal "failed" state; it only
-// confirms and finalizes refunds that already
-// exist on the provider.
+// "Requested" payments with no provider refund are
+// claimed-but-never-submitted refunds; the sweep
+// submits them (see submitUnsubmittedRefund). For
+// every other state the sweep never creates a
+// refund and never retries from a terminal
+// "failed" state; it only confirms and finalizes
+// refunds that already exist on the provider.
 // --------------------------------------------------
 
 const REFUND_RECONCILIATION_GRACE_MS =
@@ -560,6 +889,86 @@ async function resolveRefundAsFailed(
   return "already_resolved";
 }
 
+// --------------------------------------------------
+// Sweep Submission of Unsubmitted Refunds
+// --------------------------------------------------
+//
+// A payment can sit at refundStatus "requested" with
+// no provider refund when a process crashed between
+// claiming the refund and calling Razorpay. After
+// the grace window the sweep submits such refunds
+// itself. Double-submission is structurally
+// prevented: submission only happens when no
+// provider refund is recorded and none was found by
+// listing the provider's refunds for the payment,
+// and Razorpay rejects any refund exceeding the
+// remaining refundable balance of the payment.
+// --------------------------------------------------
+
+async function submitUnsubmittedRefund(
+  payment
+) {
+  const booking =
+    await Booking.findById(
+      payment.booking
+    )
+      .select("_id bookingReference")
+      .lean();
+
+  const submission =
+    await submitClaimedRefund(
+      payment,
+      {
+        extraNotes: {
+          bookingId:
+            booking && booking._id
+              ? booking._id.toString()
+              : "",
+          bookingReference:
+            (booking &&
+              booking.bookingReference) ||
+            "",
+          cancellation:
+            "reconciliation_sweep",
+        },
+        receipt:
+          booking &&
+          booking.bookingReference
+            ? `refund_${booking.bookingReference}`
+            : `refund_${payment._id.toString()}`,
+      }
+    );
+
+  if (
+    submission.action ===
+    "refund_succeeded"
+  ) {
+    return "succeeded";
+  }
+
+  if (
+    submission.action ===
+      "refund_failed" ||
+    submission.action ===
+      "missing_provider_payment_id" ||
+    submission.action ===
+      "invalid_amount"
+  ) {
+    return "failed";
+  }
+
+  if (
+    submission.action ===
+      "pending_refund" ||
+    submission.refundStatus ===
+      "processing"
+  ) {
+    return "processing";
+  }
+
+  return "unresolved";
+}
+
 async function reconcileSingleRefund(
   payment,
   client,
@@ -573,6 +982,33 @@ async function reconcileSingleRefund(
     );
 
   if (!refund) {
+    // ------------------------------------------------
+    // Claimed but never submitted: the refund was
+    // durably marked "requested" yet no provider
+    // refund exists. Finish the submission here so a
+    // crash between claim and submission cannot delay
+    // the customer's money until the failed-review
+    // escalation.
+    // ------------------------------------------------
+
+    if (
+      payment.refundStatus ===
+        "requested" &&
+      !payment.providerRefundId &&
+      payment.providerPaymentId
+    ) {
+      console.warn(
+        "Refund reconciliation is submitting a claimed refund that was never sent to Razorpay.",
+        {
+          paymentId: payment._id.toString(),
+        }
+      );
+
+      return submitUnsubmittedRefund(
+        payment
+      );
+    }
+
     const requestedAt =
       payment.refundRequestedAt || now;
 
@@ -811,6 +1247,40 @@ async function cancelBookingById(bookingId, userId) {
     booking.status = "cancelled";
     await booking.save({ session });
 
+    // ------------------------------------------------
+    // Claim the refund intent for any paid payment
+    // inside the same transaction as the cancellation
+    // itself. The "requested" marker therefore commits
+    // atomically with the cancelled booking: a crash
+    // after this point can no longer leave a paid
+    // booking cancelled without a durable refund
+    // intent, and the reconciliation sweep treats
+    // "requested" refunds as work to finish.
+    // ------------------------------------------------
+
+    const paidPayment =
+      await Payment.findOne({
+        booking: booking._id,
+        provider: "razorpay",
+        status: "paid",
+        refundStatus: "not_requested",
+      }).session(session);
+
+    let claimedRefundPayment = null;
+
+    if (paidPayment) {
+      claimedRefundPayment =
+        await claimPaymentForRefund(
+          paidPayment._id,
+          {
+            refundAmount: Number(
+              paidPayment.amount
+            ),
+            session,
+          }
+        );
+    }
+
     await session.commitTransaction();
 
     let updatedBooking;
@@ -829,7 +1299,71 @@ async function cancelBookingById(bookingId, userId) {
       updatedBooking = booking;
     }
 
-    const refundResult = await triggerRefundForPaidBooking(updatedBooking);
+    // ------------------------------------------------
+    // Submit the refund for the payment claimed inside
+    // the transaction. Submission happens after the
+    // cancellation has committed, so a Razorpay outage
+    // can never roll back the cancellation; the claim
+    // recorded in the transaction keeps the intent
+    // durable for the reconciliation sweep either way.
+    // ------------------------------------------------
+
+    let refundResult;
+
+    if (claimedRefundPayment) {
+      try {
+        refundResult =
+          await submitClaimedRefund(
+            claimedRefundPayment,
+            {
+              extraNotes: {
+                bookingId:
+                  booking._id.toString(),
+                bookingReference:
+                  booking.bookingReference ||
+                  "",
+                cancellation:
+                  "booking_cancellation",
+              },
+              receipt:
+                booking.bookingReference
+                  ? `refund_${booking.bookingReference}`
+                  : `refund_${claimedRefundPayment._id.toString()}`,
+            }
+          );
+      } catch (error) {
+        console.error(
+          "Refund processing requires reconciliation.",
+          {
+            bookingId:
+              booking._id.toString(),
+            paymentId:
+              claimedRefundPayment._id.toString(),
+            error: error.message,
+          }
+        );
+
+        refundResult = {
+          action: "reconciliation_required",
+          refundStatus: "requested",
+          providerRefundId: null,
+          paymentId:
+            claimedRefundPayment._id,
+          requiresReconciliation: true,
+        };
+      }
+    } else {
+      // No payment was claimed in the transaction
+      // (mock payment, already refunded, or a refund
+      // claimed by an earlier run). Report the
+      // provider-side state without claiming anything
+      // new.
+      refundResult =
+        await triggerRefundForPaidBooking(
+          updatedBooking
+        );
+    }
+
     Object.defineProperty(updatedBooking, "refund", {
       value: refundResult,
       enumerable: false,
@@ -851,4 +1385,7 @@ module.exports = {
   cancelBookingById,
   triggerRefundForPaidBooking,
   reconcilePendingRefunds,
+  claimPaymentForRefund,
+  submitClaimedRefund,
+  refundCapturedPaymentAfterRejectedVerify,
 };

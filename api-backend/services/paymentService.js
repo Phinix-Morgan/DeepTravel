@@ -10,6 +10,10 @@ const {
   fetchRazorpayPayment,
 } = require("./razorpayService");
 
+const {
+  refundCapturedPaymentAfterRejectedVerify,
+} = require("./bookingCancellationService");
+
 // --------------------------------------------------
 // Create Razorpay Payment Order
 // --------------------------------------------------
@@ -221,26 +225,86 @@ const createPaymentOrder = async ({
   // --------------------------------------------------
   // Create Internal Payment Record
   // --------------------------------------------------
+  //
+  // The partial unique index on Payment (one pending
+  // payment per booking) makes the database the final
+  // arbiter of this race. If a concurrent request
+  // inserted the pending payment between the reuse
+  // check above and this insert, this write fails
+  // with E11000 and this request converges on
+  // reusing the surviving payment instead of minting
+  // a second payable Razorpay order.
+  // --------------------------------------------------
 
-  const payment =
-    await Payment.create({
-      booking:
-        booking._id,
+  let payment;
 
-      user: userId,
+  try {
+    payment =
+      await Payment.create({
+        booking:
+          booking._id,
 
-      amount,
+        user: userId,
 
-      currency: "INR",
+        amount,
 
-      status: "pending",
+        currency: "INR",
 
-      provider:
-        "razorpay",
+        status: "pending",
 
-      providerOrderId:
-        razorpayOrder.id,
-    });
+        provider:
+          "razorpay",
+
+        providerOrderId:
+          razorpayOrder.id,
+      });
+  } catch (error) {
+    if (
+      error?.code === 11000 &&
+      error?.keyPattern?.booking
+    ) {
+      const survivingPayment =
+        await Payment.findOne({
+          booking: booking._id,
+
+          status: "pending",
+
+          provider: "razorpay",
+        });
+
+      if (survivingPayment) {
+        let survivingOrder =
+          null;
+
+        if (
+          survivingPayment.providerOrderId
+        ) {
+          try {
+            survivingOrder =
+              await fetchRazorpayOrder(
+                survivingPayment.providerOrderId
+              );
+          } catch (fetchError) {
+            console.error(
+              "Unable to fetch surviving Razorpay order:",
+              fetchError.message
+            );
+          }
+        }
+
+        return {
+          booking,
+          payment:
+            survivingPayment,
+          razorpayOrder:
+            survivingOrder,
+          reused: true,
+        };
+      }
+    }
+
+    throw error;
+  }
 
   // --------------------------------------------------
   // Return Payment Information
@@ -343,6 +407,149 @@ const verifyRazorpayPayment = ({
 
   return true;
 };
+
+// --------------------------------------------------
+// Rejected-After-Capture Resolution
+// --------------------------------------------------
+//
+// Every marked rejection inside the confirmation
+// transaction happens after provider-verified proof
+// of capture (valid signature plus an order and
+// payment fetched from Razorpay with matching
+// amount, currency and captured status), so the
+// money must end up either attached to a live
+// booking or refunded — never stranded. Resolves
+// the fresh post-abort state:
+//
+// - payment already paid: a concurrent verification
+//   won; respond idempotently without refunding.
+// - booking confirmed (e.g. operator override):
+//   atomically attach the captured payment to it.
+// - anything else (expired window, cancelled or
+//   missing booking): automatically refund the
+//   captured amount.
+// --------------------------------------------------
+
+function captureRejectedError(
+  message,
+  statusCode
+) {
+  const error =
+    new Error(message);
+
+  error.statusCode = statusCode;
+  error.rejectedAfterCapture = true;
+
+  return error;
+}
+
+async function resolveRejectedCapturedPayment({
+  paymentId,
+  userId,
+  razorpayPaymentId,
+  razorpaySignature,
+}) {
+  const payment =
+    await Payment.findOne({
+      _id: paymentId,
+      user: userId,
+      provider: "razorpay",
+    });
+
+  if (!payment) {
+    return captureRejectedError(
+      "Payment not found.",
+      404
+    );
+  }
+
+  if (
+    payment.status ===
+    "paid"
+  ) {
+    return captureRejectedError(
+      "This payment has already been completed.",
+      409
+    );
+  }
+
+  const booking =
+    await Booking.findOne({
+      _id: payment.booking,
+      user: userId,
+    });
+
+  if (
+    booking &&
+    booking.status ===
+      "confirmed"
+  ) {
+    const attachedPayment =
+      await Payment.findOneAndUpdate(
+        {
+          _id: payment._id,
+          user: userId,
+          provider: "razorpay",
+          status: "pending",
+          $or: [
+            { refundStatus: "not_requested" },
+            { refundStatus: { $exists: false } },
+          ],
+        },
+        {
+          $set: {
+            status: "paid",
+            providerPaymentId:
+              razorpayPaymentId,
+            providerSignature:
+              razorpaySignature,
+            paidAt: new Date(),
+          },
+        },
+        { new: true }
+      );
+
+    return captureRejectedError(
+      attachedPayment
+        ? "The booking was already confirmed; the captured payment has been recorded against it."
+        : "The booking was already confirmed; the captured payment is being handled by an existing refund process.",
+      409
+    );
+  }
+
+  let refund = null;
+
+  try {
+    refund =
+      await refundCapturedPaymentAfterRejectedVerify(
+        {
+          paymentId: payment._id,
+          razorpayPaymentId,
+          amount: payment.amount,
+          booking,
+        }
+      );
+  } catch (error) {
+    console.error(
+      "Automatic refund of a rejected captured payment failed:",
+      error
+    );
+  }
+
+  const rejection =
+    captureRejectedError(
+      refund
+        ? "This booking could no longer be confirmed when the payment was verified; the captured amount is being refunded automatically."
+        : "This booking could no longer be confirmed when the payment was verified; the captured payment requires a refund review.",
+      409
+    );
+
+  if (refund) {
+    rejection.refund = refund;
+  }
+
+  return rejection;
+}
 
 // --------------------------------------------------
 // Confirm Razorpay Payment
@@ -665,13 +872,10 @@ const confirmRazorpayPayment =
         latestPayment.status !==
         "pending"
       ) {
-        const error = new Error(
-          "This payment is no longer pending."
+        throw captureRejectedError(
+          "This payment is no longer pending.",
+          409
         );
-
-        error.statusCode = 409;
-
-        throw error;
       }
 
       const latestBooking =
@@ -681,26 +885,20 @@ const confirmRazorpayPayment =
         }).session(session);
 
       if (!latestBooking) {
-        const error = new Error(
-          "Booking associated with this payment was not found."
+        throw captureRejectedError(
+          "Booking associated with this payment was not found.",
+          404
         );
-
-        error.statusCode = 404;
-
-        throw error;
       }
 
       if (
         latestBooking.status !==
         "pending"
       ) {
-        const error = new Error(
-          "Payment cannot be completed for a booking that is no longer pending."
+        throw captureRejectedError(
+          "Payment cannot be completed for a booking that is no longer pending.",
+          400
         );
-
-        error.statusCode = 400;
-
-        throw error;
       }
 
       if (
@@ -709,26 +907,20 @@ const confirmRazorpayPayment =
         latestBooking.expiresAt <=
           new Date()
       ) {
-        const error = new Error(
-          "This booking payment window has expired."
+        throw captureRejectedError(
+          "This booking payment window has expired.",
+          400
         );
-
-        error.statusCode = 400;
-
-        throw error;
       }
 
       if (
         latestPayment.amount !==
         latestBooking.totalPrice
       ) {
-        const error = new Error(
-          "Payment amount does not match the booking total."
+        throw captureRejectedError(
+          "Payment amount does not match the booking total.",
+          409
         );
-
-        error.statusCode = 409;
-
-        throw error;
       }
 
       latestPayment.status =
@@ -792,6 +984,27 @@ const confirmRazorpayPayment =
     } catch (error) {
       if (session.inTransaction()) {
         await session.abortTransaction();
+      }
+
+      // ------------------------------------------------
+      // Razorpay had already captured this payment by
+      // the time the transaction rejected it. Route
+      // the captured money to its booking or back to
+      // the customer instead of stranding it.
+      // ------------------------------------------------
+
+      if (
+        error &&
+        error.rejectedAfterCapture
+      ) {
+        throw await resolveRejectedCapturedPayment(
+          {
+            paymentId,
+            userId,
+            razorpayPaymentId,
+            razorpaySignature,
+          }
+        );
       }
 
       throw error;

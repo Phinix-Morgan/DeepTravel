@@ -179,11 +179,24 @@ const paymentSchema = new mongoose.Schema(
 // --------------------------------------------------
 // Prevent Multiple Active Payments for Same Booking
 // --------------------------------------------------
+//
+// At most one "pending" payment may exist per
+// booking. The partial filter keeps the uniqueness
+// scoped to pending payments, so historical
+// paid/failed/refunded records do not conflict and
+// a new payment can be created after a previous
+// one leaves the pending state.
+// --------------------------------------------------
 
 paymentSchema.index(
   {
     booking: 1,
-    status: 1,
+  },
+  {
+    unique: true,
+    partialFilterExpression: {
+      status: "pending",
+    },
   }
 );
 

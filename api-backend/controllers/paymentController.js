@@ -114,14 +114,26 @@ const verifyPayment = async (
       error
     );
 
-    return res.status(
-      error.statusCode || 500
-    ).json({
+    const response = {
       message:
         error.statusCode
           ? error.message
           : "Something went wrong while verifying the payment.",
-    });
+    };
+
+    // ------------------------------------------------
+    // Rejected-after-capture verify failures carry a
+    // refund outcome so clients and operators can
+    // see the rescue path that was taken.
+    // ------------------------------------------------
+
+    if (error.refund) {
+      response.refund = error.refund;
+    }
+
+    return res.status(
+      error.statusCode || 500
+    ).json(response);
   }
 };
 

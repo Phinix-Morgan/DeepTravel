@@ -300,6 +300,7 @@ pending ──(verify payment)──▶ confirmed ──(departure day transitio
 
 - Order creation stores `amount` in rupees along with the Razorpay `order_id`.
 - Checkout verification recomputes the HMAC signature with `RAZORPAY_KEY_SECRET` and compares the Razorpay order amount against the recorded booking total before trusting the payment.
+- If verification can no longer confirm the booking (expired payment window, cancelled booking) *after* Razorpay has captured the funds, the captured amount is refunded automatically and the verify response reports the refund outcome; a concurrent duplicate verification instead returns an idempotent 409 without touching money.
 - The legacy mock-success route is compiled out in production deployments (`NODE_ENV=production`).
 
 ### Refund states (`refundStatus` on Payment)
@@ -311,7 +312,7 @@ not_requested ──(cancel a paid booking)──▶ requested ──(Razorpay a
                                             (manual review, no automated retry)
 ```
 
-- Cancellation of a paid booking atomically *claims* a payment (`refundStatus: requested`) before calling Razorpay, so concurrent cancellations cannot double-refund.
+- Cancellation of a paid booking atomically *claims* a payment (`refundStatus: requested`) inside the same transaction that cancels the booking, so a crash can never leave a cancelled paid booking without a durable refund intent, and concurrent cancellations cannot double-refund.
 - Razorpay's response (amount, currency, payment id, refund id) is validated before recording `succeeded`; anything unverifiable is parked in `processing` for reconciliation rather than guessed.
 - Refund failure never blocks cancellation; the booking is already cancelled and the refund outcome is reported separately in the cancel response (`refund` object).
 
@@ -323,7 +324,7 @@ The scheduled sweep resolves payments stuck in `requested` or `processing`:
 - Fetches the recorded refund by id, or, when the submission outcome is unknown, lists a payment's provider refunds and matches by stored notes or amount.
 - Applies `succeeded` (marks the payment `refunded`), `processing`, or `failed` accordingly; unknown statuses stay in `processing` with a logged warning.
 - If Razorpay reports no matching refund after 30 minutes, the payment is marked `failed` for manual review.
-- The sweep never creates refunds and never retries a `failed` refund. Manual retries, if ever required, must be operator-led to avoid duplicate money movement.
+- The sweep *submits* refunds that are durably claimed (`refundStatus: requested`) but were never sent to Razorpay (for example, a crash between claim and submission) once no provider refund exists for the payment; in every other case it never creates a refund and never retries a `failed` refund — manual retries remain operator-led to avoid duplicate money movement.
 
 ---
 
