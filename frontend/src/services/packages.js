@@ -12,10 +12,12 @@ const API_BASE_URL =
  *   getTourPackages()
  *   getTourPackages({ status: "active" })
  *   getTourPackages({ destination: destinationId })
+ *   getTourPackages({ status: "active", featured: true })
  */
 export async function getTourPackages({
   destination,
   status,
+  featured,
 } = {}) {
   const params =
     new URLSearchParams();
@@ -31,6 +33,13 @@ export async function getTourPackages({
     params.set(
       "status",
       status
+    );
+  }
+
+  if (featured) {
+    params.set(
+      "featured",
+      "true"
     );
   }
 

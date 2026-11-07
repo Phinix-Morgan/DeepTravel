@@ -6,8 +6,8 @@
   position: relative;
   width: 100%;
   overflow: hidden;
-  background: #080b0c;
-  color: #f1eee7;
+  background: var(--color-bg);
+  color: var(--color-text);
 }
 
 
@@ -27,7 +27,7 @@
 
 .destination-detail .eyebrow {
   margin: 0 0 1.25rem;
-  color: #cba85b;
+  color: var(--color-accent);
   font-size: 0.58rem;
   font-weight: 600;
   letter-spacing: 0.18em;
@@ -38,29 +38,25 @@
 .destination-detail .display-xl,
 .destination-detail .display-md {
   margin: 0;
-  color: #f1eee7;
-  font-family: var(
-    --font-display,
-    Georgia,
-    "Times New Roman",
-    serif
-  );
-  font-weight: 400;
-  letter-spacing: -0.045em;
+  font-family: var(--font-display, system-ui, sans-serif);
 }
 
 .destination-detail .display-xl {
-  font-size: clamp(4rem, 8vw, 8.5rem);
-  line-height: 0.86;
+  font-size: clamp(2.75rem, 6.5vw, 5.5rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1;
 }
 
 .destination-detail .display-md {
-  font-size: clamp(2.8rem, 5vw, 5rem);
-  line-height: 0.9;
+  font-size: clamp(2.25rem, 4.5vw, 4rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
 }
 
 .destination-detail .text-muted {
-  color: rgba(241, 238, 231, 0.52);
+  color: var(--color-text-muted);
 }
 
 
@@ -75,7 +71,7 @@
   display: flex;
   align-items: flex-end;
   overflow: hidden;
-  background: #080b0c;
+  background: var(--color-bg);
 }
 
 .destination-detail__image {
@@ -92,6 +88,8 @@
   height: 100%;
   object-fit: cover;
   object-position: center;
+
+  filter: saturate(0.95) brightness(0.85);
 }
 
 .destination-detail__overlay {
@@ -101,10 +99,10 @@
   background:
     linear-gradient(
       to bottom,
-      rgba(4, 7, 8, 0.18) 0%,
-      rgba(4, 7, 8, 0.08) 30%,
-      rgba(4, 7, 8, 0.32) 55%,
-      rgba(4, 7, 8, 0.9) 100%
+      color-mix(in srgb, var(--color-photo-overlay) 18%, transparent) 0%,
+      color-mix(in srgb, var(--color-photo-overlay) 8%, transparent) 30%,
+      color-mix(in srgb, var(--color-photo-overlay) 32%, transparent) 55%,
+      color-mix(in srgb, var(--color-photo-overlay) 90%, transparent) 100%
     );
   pointer-events: none;
 }
@@ -125,41 +123,17 @@
   max-width: 850px;
 }
 
-.destination-detail__back {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.65rem;
-  margin-bottom: 2.5rem;
-  color: rgba(241, 238, 231, 0.68);
-  font-size: 0.6rem;
-  letter-spacing: 0.14em;
-  text-decoration: none;
-  text-transform: uppercase;
-  transition: color 250ms ease;
-}
-
-.destination-detail__back:hover {
-  color: #f1eee7;
-}
-
-.destination-detail__back span {
-  font-size: 0.9rem;
-}
-
-.destination-detail__hero-copy .eyebrow {
-  margin-bottom: 1.2rem;
-}
-
 .destination-detail__hero-copy h1 {
   max-width: 950px;
   margin-bottom: 1.5rem;
+  color: var(--color-on-photo);
   text-wrap: balance;
 }
 
 .destination-detail__hero-copy > p {
   max-width: 38rem;
   margin: 0;
-  color: rgba(241, 238, 231, 0.72);
+  color: color-mix(in srgb, var(--color-on-photo) 75%, transparent);
   font-size: 0.85rem;
   line-height: 1.7;
 }
@@ -171,7 +145,7 @@
   justify-content: end;
   gap: 0.75rem;
   margin-top: 3rem;
-  color: rgba(241, 238, 231, 0.4);
+  color: color-mix(in srgb, var(--color-on-photo) 55%, transparent);
   font-size: 0.52rem;
   letter-spacing: 0.15em;
   text-transform: uppercase;
@@ -180,7 +154,7 @@
 .destination-detail__meta div {
   width: 100%;
   height: 1px;
-  background: rgba(203, 168, 91, 0.6);
+  background: color-mix(in srgb, var(--color-accent-bright) 65%, transparent);
 }
 
 
@@ -216,7 +190,7 @@
 }
 
 .destination-detail__intro-copy p:first-child {
-  color: rgba(241, 238, 231, 0.72);
+  color: var(--color-text-soft);
 }
 
 
@@ -239,7 +213,7 @@
 
 .destination-detail__section-heading > span {
   padding-bottom: 0.35rem;
-  color: rgba(241, 238, 231, 0.3);
+  color: var(--color-text-faint);
   font-size: 0.52rem;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -249,8 +223,8 @@
 .destination-detail__highlights-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  border-top: 1px solid rgba(255, 255, 255, 0.12);
-  border-left: 1px solid rgba(255, 255, 255, 0.12);
+  border-top: 1px solid var(--color-border);
+  border-left: 1px solid var(--color-border);
 }
 
 .destination-detail__highlight {
@@ -260,40 +234,35 @@
   align-items: center;
   gap: 1rem;
   padding: 2rem;
-  border-right: 1px solid rgba(255, 255, 255, 0.12);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  border-right: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-border);
   transition:
     background-color 300ms ease,
     padding 300ms ease;
 }
 
 .destination-detail__highlight:hover {
-  background: rgba(255, 255, 255, 0.025);
+  background: rgba(23, 37, 43, 0.03);
   padding-left: 2.25rem;
 }
 
 .destination-detail__highlight > span:first-child {
-  color: #cba85b;
+  color: var(--color-accent);
   font-size: 0.55rem;
   letter-spacing: 0.12em;
 }
 
 .destination-detail__highlight h3 {
   margin: 0;
-  color: #f1eee7;
-  font-family: var(
-    --font-display,
-    Georgia,
-    "Times New Roman",
-    serif
-  );
+  color: var(--color-text);
+  font-family: var(--font-display, system-ui, sans-serif);
   font-size: clamp(1.4rem, 2.3vw, 2rem);
-  font-weight: 400;
-  letter-spacing: -0.025em;
+  font-weight: 700;
+  letter-spacing: -0.01em;
 }
 
 .destination-detail__highlight > span:last-child {
-  color: rgba(241, 238, 231, 0.35);
+  color: var(--color-text-faint);
   font-size: 0.8rem;
   text-align: right;
   transition:
@@ -302,7 +271,7 @@
 }
 
 .destination-detail__highlight:hover > span:last-child {
-  color: #cba85b;
+  color: var(--color-accent);
   transform: translate(2px, -2px);
 }
 
@@ -329,14 +298,18 @@
   flex-direction: column;
   min-width: 0;
   overflow: hidden;
-  background: #080b0c;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
   color: inherit;
   text-decoration: none;
-  transition: background-color 350ms ease;
+  transition:
+    background-color 350ms ease,
+    border-color 350ms ease;
 }
 
 .destination-package-card:hover {
-  background: #0d1112;
+  background: var(--color-surface-hover);
+  border-color: var(--color-border-strong);
 }
 
 .destination-package-card__image {
@@ -344,7 +317,7 @@
   width: 100%;
   aspect-ratio: 16 / 10;
   overflow: hidden;
-  background: #111516;
+  background: var(--color-bg-soft);
 }
 
 .destination-package-card__image::after {
@@ -354,8 +327,8 @@
   background:
     linear-gradient(
       to bottom,
-      rgba(0, 0, 0, 0) 35%,
-      rgba(0, 0, 0, 0.5) 100%
+      color-mix(in srgb, var(--color-photo-overlay) 0%, transparent) 35%,
+      color-mix(in srgb, var(--color-photo-overlay) 50%, transparent) 100%
     );
   pointer-events: none;
 }
@@ -393,7 +366,7 @@
 }
 
 .destination-package-card__duration {
-  color: #cba85b;
+  color: var(--color-accent);
   font-size: 0.55rem;
   font-weight: 600;
   letter-spacing: 0.16em;
@@ -407,9 +380,9 @@
   width: 2.4rem;
   height: 2.4rem;
   flex: 0 0 2.4rem;
-  border: 1px solid rgba(255, 255, 255, 0.22);
+  border: 1px solid var(--color-border-strong);
   border-radius: 50%;
-  color: rgba(255, 255, 255, 0.75);
+  color: var(--color-text-soft);
   font-size: 0.85rem;
   transition:
     background-color 300ms ease,
@@ -420,31 +393,26 @@
 
 .destination-package-card:hover
 .destination-package-card__top > span:last-child {
-  border-color: #cba85b;
-  background: #cba85b;
-  color: #080b0c;
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
   transform: rotate(45deg);
 }
 
 .destination-package-card__content h3 {
   margin: 0 0 1rem;
-  color: #f1eee7;
-  font-family: var(
-    --font-display,
-    Georgia,
-    "Times New Roman",
-    serif
-  );
+  color: var(--color-text);
+  font-family: var(--font-display, system-ui, sans-serif);
   font-size: clamp(1.8rem, 3vw, 2.6rem);
-  font-weight: 400;
-  letter-spacing: -0.035em;
-  line-height: 0.98;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
 }
 
 .destination-package-card__content > p {
   max-width: 34rem;
   margin: 0;
-  color: rgba(241, 238, 231, 0.54);
+  color: var(--color-text-muted);
   font-size: 0.76rem;
   line-height: 1.75;
 }
@@ -456,30 +424,25 @@
   gap: 0.35rem;
   margin-top: auto;
   padding-top: 2rem;
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  border-top: 1px solid var(--color-border);
 }
 
 .destination-package-card__bottom span:first-child {
-  color: rgba(241, 238, 231, 0.35);
+  color: var(--color-text-faint);
   font-size: 0.52rem;
   letter-spacing: 0.12em;
   text-transform: uppercase;
 }
 
 .destination-package-card__bottom strong {
-  color: #f1eee7;
-  font-family: var(
-    --font-display,
-    Georgia,
-    "Times New Roman",
-    serif
-  );
+  color: var(--color-text);
+  font-family: var(--font-display, system-ui, sans-serif);
   font-size: 1.3rem;
-  font-weight: 400;
+  font-weight: 700;
 }
 
 .destination-package-card__bottom span:last-child {
-  color: rgba(241, 238, 231, 0.35);
+  color: var(--color-text-faint);
   font-size: 0.62rem;
 }
 
@@ -490,22 +453,17 @@
 
 .destination-detail__empty {
   padding: 5rem 2rem;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: #080b0c;
+  border: 1px solid var(--color-border);
+  background: var(--color-bg);
 }
 
 .destination-detail__empty h3 {
   margin: 0.75rem 0;
-  color: #f1eee7;
-  font-family: var(
-    --font-display,
-    Georgia,
-    "Times New Roman",
-    serif
-  );
+  color: var(--color-text);
+  font-family: var(--font-display, system-ui, sans-serif);
   font-size: clamp(1.8rem, 3vw, 2.7rem);
-  font-weight: 400;
-  letter-spacing: -0.035em;
+  font-weight: 700;
+  letter-spacing: -0.01em;
 }
 
 .destination-detail__empty p {
@@ -529,15 +487,15 @@
   gap: 7rem;
   align-items: center;
   padding: 5rem 4rem;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--color-border);
   overflow: hidden;
   background:
     radial-gradient(
       circle at 78% 50%,
-      rgba(203, 168, 91, 0.1),
+      color-mix(in srgb, var(--color-accent) 10%, transparent),
       transparent 35%
     ),
-    #090c0d;
+    var(--color-bg-soft);
 }
 
 .destination-detail__journeys-inner::after {
@@ -547,7 +505,7 @@
   right: -120px;
   width: 380px;
   height: 380px;
-  border: 1px solid rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(23, 37, 43, 0.06);
   border-radius: 50%;
   transform: translateY(-50%);
   pointer-events: none;
@@ -566,6 +524,7 @@
 .destination-detail__journeys-inner > div:last-child > p {
   max-width: 30rem;
   margin: 0 0 2rem;
+  color: var(--color-text-soft);
   font-size: 0.75rem;
   line-height: 1.8;
 }
@@ -600,24 +559,24 @@
 }
 
 .destination-detail .btn-primary {
-  border: 1px solid #cba85b;
-  background: #cba85b;
-  color: #080b0c;
+  border: 1px solid var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
 }
 
 .destination-detail .btn-primary:hover {
-  background: #dfbd70;
+  background: var(--color-accent-hover);
 }
 
 .destination-detail .btn-secondary {
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(255, 255, 255, 0.025);
-  color: rgba(241, 238, 231, 0.8);
+  border: 1px solid var(--color-border-strong);
+  background: rgba(23, 37, 43, 0.03);
+  color: var(--color-text-soft);
 }
 
 .destination-detail .btn-secondary:hover {
-  border-color: rgba(255, 255, 255, 0.35);
-  color: #f1eee7;
+  border-color: rgba(23, 37, 43, 0.3);
+  color: var(--color-text);
 }
 
 
@@ -641,6 +600,7 @@
 
 .destination-detail__state p {
   margin: 0 0 2rem;
+  color: var(--color-text-muted);
 }
 
 
@@ -713,7 +673,7 @@
   }
 
   .destination-detail__hero-copy h1 {
-    font-size: clamp(3.5rem, 18vw, 5.5rem);
+    font-size: clamp(2.5rem, 12vw, 4rem);
   }
 
   .destination-detail__hero-copy > p {

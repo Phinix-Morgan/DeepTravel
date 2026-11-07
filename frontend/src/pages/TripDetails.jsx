@@ -393,7 +393,7 @@ function TripDetails() {
         },
 
         theme: {
-          color: "#d7ae5b",
+          color: "#0e7c86",
         },
 
         handler:

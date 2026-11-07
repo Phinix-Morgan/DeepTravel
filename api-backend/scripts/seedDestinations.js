@@ -10,7 +10,7 @@ const destinations = [
     description:
       "Lakes, valleys, alpine landscapes, and quiet mountain escapes.",
     imageUrl:
-      "https://images.unsplash.com/photo-1595815771614-ade9d2a1c2d7?auto=format&fit=crop&w=1600&q=85",
+      "https://images.unsplash.com/photo-1595815771614-ade9d652a65d?auto=format&fit=crop&w=1600&q=85",
     highlights: [
       "Dal Lake",
       "Gulmarg",

@@ -8,9 +8,8 @@ import {
 import { useAuth } from "../context/AuthContext";
 import { getGoogleLoginUrl } from "../services/auth";
 
-import heroImage from "../assets/auth-hero.png";
-
 import "../styles/auth.css";
+import AuthVisual from "../components/AuthVisual";
 
 function Login() {
   const navigate = useNavigate();
@@ -98,19 +97,7 @@ function Login() {
           VISUAL
           ================================================== */}
 
-      <section className="auth-page__visual">
-
-        <div className="auth-page__visual-image">
-          <img
-            src={heroImage}
-            alt="Mountain landscape at dusk"
-          />
-        </div>
-
-        <div className="auth-page__visual-overlay" />
-
-        <div className="auth-page__visual-content auth-page__visual-content--login">
-
+      <AuthVisual variant="login">
           <p className="eyebrow">
             Hubsafari
           </p>
@@ -129,9 +116,8 @@ function Login() {
             waiting to be discovered.
           </p>
 
-        </div>
-
-      </section>
+        
+      </AuthVisual>
 
 
       {/* ==================================================

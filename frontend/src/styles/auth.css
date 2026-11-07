@@ -6,8 +6,8 @@
   min-height: calc(100vh - 80px);
   display: grid;
   grid-template-columns: 1fr 1fr;
-  background: #080b0c;
-  color: #f1eee7;
+  background: var(--color-bg);
+  color: var(--color-text);
 }
 
 
@@ -24,30 +24,20 @@
   align-items: center;
   padding-inline: clamp(2rem, 6vw, 6rem);
   overflow: hidden;
-  background: #101516;
 }
 
-.auth-page__visual-image {
+.auth-page__visual-art {
   position: absolute;
-  inset: 0;
-}
+  top: 50%;
+  right: -18%;
+  transform: translateY(-50%);
 
-.auth-page__visual-image img {
-  width: 100%;
-  height: 100%;
-  display: block;
-  object-fit: cover;
-}
+  height: 130%;
+  width: auto;
 
-.auth-page__visual-overlay {
-  position: absolute;
-  inset: 0;
-  background:
-    linear-gradient(
-      to bottom,
-      rgba(4, 7, 8, 0.1),
-      rgba(4, 7, 8, 0.78)
-    );
+  color: color-mix(in srgb, var(--color-accent) 32%, transparent);
+
+  pointer-events: none;
 }
 
 .auth-page__visual-content {
@@ -58,27 +48,24 @@
 
 .auth-page__visual-content .eyebrow {
   margin-bottom: 1.25rem;
+  color: var(--color-accent);
 }
 
 .auth-page__visual-content h2 {
   max-width: 650px;
   margin: 0;
-  font-family: var(
-    --font-display,
-    Georgia,
-    "Times New Roman",
-    serif
-  );
-  font-size: clamp(3rem, 5vw, 5.5rem);
-  font-weight: 400;
-  letter-spacing: -0.045em;
-  line-height: 0.9;
+  font-family: var(--font-display, system-ui, sans-serif);
+  color: var(--color-text);
+  font-size: clamp(2.5rem, 5vw, 4.5rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
 }
 
 .auth-page__visual-content p {
   max-width: 30rem;
   margin: 1.5rem 0 0;
-  color: rgba(241, 238, 231, 0.6);
+  color: var(--color-text-soft);
   font-size: 0.78rem;
   line-height: 1.8;
 }
@@ -94,7 +81,7 @@
   align-items: center;
   justify-content: center;
   padding: 5rem clamp(2rem, 7vw, 7rem);
-  background: #080b0c;
+  background: var(--color-bg);
 }
 
 .auth-page__form-container {
@@ -105,20 +92,16 @@
 .auth-page__brand {
   display: inline-block;
   margin-bottom: 5rem;
-  color: #f1eee7;
-  font-family: var(
-    --font-display,
-    Georgia,
-    "Times New Roman",
-    serif
-  );
+  color: var(--color-text);
+  font-family: var(--font-display, system-ui, sans-serif);
   font-size: 1.4rem;
-  letter-spacing: -0.04em;
+  font-weight: 700;
+  letter-spacing: -0.02em;
   text-decoration: none;
 }
 
 .auth-page__brand span {
-  color: #cba85b;
+  color: var(--color-accent);
 }
 
 .auth-page__heading {
@@ -131,23 +114,18 @@
 
 .auth-page__heading h1 {
   margin: 0;
-  color: #f1eee7;
-  font-family: var(
-    --font-display,
-    Georgia,
-    "Times New Roman",
-    serif
-  );
-  font-size: clamp(3rem, 5vw, 4.5rem);
-  font-weight: 400;
-  letter-spacing: -0.045em;
-  line-height: 0.9;
+  color: var(--color-text);
+  font-family: var(--font-display, system-ui, sans-serif);
+  font-size: clamp(2.25rem, 5vw, 3.5rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
 }
 
 .auth-page__heading p {
   max-width: 28rem;
   margin: 1.25rem 0 0;
-  color: rgba(241, 238, 231, 0.45);
+  color: var(--color-text-muted);
   font-size: 0.75rem;
   line-height: 1.8;
 }
@@ -170,7 +148,7 @@
 }
 
 .auth-form__field label {
-  color: rgba(241, 238, 231, 0.55);
+  color: var(--color-text-muted);
   font-size: 0.55rem;
   font-weight: 600;
   letter-spacing: 0.16em;
@@ -182,21 +160,21 @@
   box-sizing: border-box;
   padding: 1rem 0;
   border: 0;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+  border-bottom: 1px solid var(--color-border-strong);
   outline: none;
   background: transparent;
-  color: #f1eee7;
+  color: var(--color-text);
   font: inherit;
   font-size: 0.82rem;
   transition: border-color 250ms ease;
 }
 
 .auth-form__field input::placeholder {
-  color: rgba(241, 238, 231, 0.22);
+  color: var(--color-text-faint);
 }
 
 .auth-form__field input:focus {
-  border-bottom-color: #cba85b;
+  border-bottom-color: var(--color-accent);
 }
 
 
@@ -219,7 +197,7 @@
   padding: 0;
   border: 0;
   background: transparent;
-  color: rgba(241, 238, 231, 0.35);
+  color: var(--color-text-muted);
   cursor: pointer;
   font-size: 0.52rem;
   letter-spacing: 0.12em;
@@ -227,7 +205,7 @@
 }
 
 .auth-form__password-toggle:hover {
-  color: #cba85b;
+  color: var(--color-accent);
 }
 
 
@@ -243,7 +221,7 @@
 }
 
 .auth-form__link {
-  color: rgba(241, 238, 231, 0.45);
+  color: var(--color-text-muted);
   font-size: 0.58rem;
   letter-spacing: 0.08em;
   text-decoration: none;
@@ -251,7 +229,7 @@
 }
 
 .auth-form__link:hover {
-  color: #cba85b;
+  color: var(--color-accent);
 }
 
 
@@ -263,9 +241,9 @@
   width: 100%;
   min-height: 52px;
   margin-top: 0.5rem;
-  border: 1px solid #cba85b;
-  background: #cba85b;
-  color: #080b0c;
+  border: 1px solid var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
   cursor: pointer;
   font: inherit;
   font-size: 0.58rem;
@@ -278,7 +256,7 @@
 }
 
 .auth-form__submit:hover:not(:disabled) {
-  background: #dfbd70;
+  background: var(--color-accent-hover);
   transform: translateY(-2px);
 }
 
@@ -304,11 +282,11 @@
   content: "";
   flex: 1;
   height: 1px;
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--color-border);
 }
 
 .auth-divider span {
-  color: rgba(241, 238, 231, 0.25);
+  color: var(--color-text-faint);
   font-size: 0.5rem;
   letter-spacing: 0.15em;
   text-transform: uppercase;
@@ -326,9 +304,9 @@
   width: 100%;
   min-height: 52px;
   box-sizing: border-box;
-  border: 1px solid rgba(255, 255, 255, 0.15);
+  border: 1px solid var(--color-border-strong);
   background: transparent;
-  color: rgba(241, 238, 231, 0.75);
+  color: var(--color-text-soft);
   font-size: 0.58rem;
   font-weight: 600;
   letter-spacing: 0.13em;
@@ -341,9 +319,9 @@
 }
 
 .auth-google:hover {
-  border-color: rgba(203, 168, 91, 0.6);
-  background: rgba(203, 168, 91, 0.04);
-  color: #f1eee7;
+  border-color: color-mix(in srgb, var(--color-accent) 60%, transparent);
+  background: var(--color-accent-soft);
+  color: var(--color-text);
 }
 
 
@@ -353,9 +331,9 @@
 
 .auth-form__error {
   padding: 0.9rem 1rem;
-  border: 1px solid rgba(190, 75, 75, 0.4);
-  background: rgba(190, 75, 75, 0.08);
-  color: #df9999;
+  border: 1px solid color-mix(in srgb, var(--color-danger) 45%, transparent);
+  background: color-mix(in srgb, var(--color-danger) 8%, transparent);
+  color: var(--color-danger);
   font-size: 0.68rem;
   line-height: 1.5;
 }
@@ -367,9 +345,9 @@
 
 .auth-form__success {
   padding: 1rem;
-  border: 1px solid rgba(203, 168, 91, 0.35);
-  background: rgba(203, 168, 91, 0.06);
-  color: rgba(241, 238, 231, 0.75);
+  border: 1px solid color-mix(in srgb, var(--color-accent) 35%, transparent);
+  background: color-mix(in srgb, var(--color-accent) 6%, transparent);
+  color: var(--color-text-soft);
   font-size: 0.68rem;
   line-height: 1.6;
 }
@@ -381,20 +359,20 @@
 
 .auth-page__footer {
   margin-top: 2.5rem;
-  color: rgba(241, 238, 231, 0.35);
+  color: var(--color-text-muted);
   font-size: 0.68rem;
   text-align: center;
 }
 
 .auth-page__footer a {
-  color: #f1eee7;
+  color: var(--color-text);
   font-weight: 600;
   text-decoration: none;
   transition: color 200ms ease;
 }
 
 .auth-page__footer a:hover {
-  color: #cba85b;
+  color: var(--color-accent);
 }
 
 
@@ -408,25 +386,20 @@
   align-items: center;
   justify-content: center;
   padding: 3rem;
-  background: #080b0c;
-  color: #f1eee7;
+  background: var(--color-bg);
+  color: var(--color-text);
 }
 
 .auth-loading h1 {
   margin: 0.75rem 0;
-  font-family: var(
-    --font-display,
-    Georgia,
-    "Times New Roman",
-    serif
-  );
-  font-size: clamp(2.5rem, 5vw, 5rem);
-  font-weight: 400;
-  letter-spacing: -0.04em;
+  font-family: var(--font-display, system-ui, sans-serif);
+  font-size: clamp(2.25rem, 5vw, 4rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
 }
 
 .auth-loading p:last-child {
-  color: rgba(241, 238, 231, 0.4);
+  color: var(--color-text-muted);
   font-size: 0.7rem;
 }
 
@@ -469,7 +442,7 @@
   }
 
   .auth-page__visual-content h2 {
-    font-size: 3rem;
+    font-size: 2.5rem;
   }
 
   .auth-page__form-panel {
@@ -481,6 +454,6 @@
   }
 
   .auth-page__heading h1 {
-    font-size: 3rem;
+    font-size: 2.5rem;
   }
 }

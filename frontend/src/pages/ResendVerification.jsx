@@ -3,9 +3,8 @@ import { Link } from "react-router-dom";
 
 import { resendVerificationEmail } from "../services/auth";
 
-import heroImage from "../assets/auth-hero.png";
-
 import "../styles/auth.css";
+import AuthVisual from "../components/AuthVisual";
 
 function ResendVerification() {
   const [email, setEmail] = useState("");
@@ -66,19 +65,7 @@ function ResendVerification() {
           VISUAL
           ================================================== */}
 
-      <section className="auth-page__visual">
-
-        <div className="auth-page__visual-image">
-          <img
-            src={heroImage}
-            alt="Mountain landscape at dusk"
-          />
-        </div>
-
-        <div className="auth-page__visual-overlay" />
-
-        <div className="auth-page__visual-content">
-
+      <AuthVisual>
           <p className="eyebrow">
             Hubsafari
           </p>
@@ -96,9 +83,8 @@ function ResendVerification() {
             be ready to explore.
           </p>
 
-        </div>
-
-      </section>
+        
+      </AuthVisual>
 
 
       {/* ==================================================

@@ -8,16 +8,18 @@ const TourPackage = require("../models/TourPackage");
  *
  *   ?destination=<destinationId>
  *   ?status=active
+ *   ?featured=true
  *
  * Examples:
  *
  *   GET /api/packages
  *   GET /api/packages?status=active
  *   GET /api/packages?destination=<destinationId>
+ *   GET /api/packages?status=active&featured=true
  */
 const getTourPackages = async (req, res) => {
   try {
-    const { destination, status } = req.query;
+    const { destination, status, featured } = req.query;
 
     const filter = {};
 
@@ -39,6 +41,12 @@ const getTourPackages = async (req, res) => {
       }
 
       filter.status = status;
+    }
+
+    if (featured === "true") {
+      filter.featured = true;
+    } else if (featured === "false") {
+      filter.featured = false;
     }
 
     const packages = await TourPackage.find(filter)

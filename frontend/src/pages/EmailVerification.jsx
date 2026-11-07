@@ -5,9 +5,8 @@ import {
   useParams,
 } from "react-router-dom";
 
-import heroImage from "../assets/auth-hero.png";
-
 import "../styles/auth.css";
+import AuthVisual from "../components/AuthVisual";
 
 const RAW_API_URL =
   import.meta.env.VITE_API_BASE_URL ||
@@ -95,19 +94,7 @@ function EmailVerification() {
           VISUAL
           ================================================== */}
 
-      <section className="auth-page__visual">
-
-        <div className="auth-page__visual-image">
-          <img
-            src={heroImage}
-            alt="Mountain landscape at dusk"
-          />
-        </div>
-
-        <div className="auth-page__visual-overlay" />
-
-        <div className="auth-page__visual-content">
-
+      <AuthVisual>
           <p className="eyebrow">
             Hubsafari
           </p>
@@ -125,9 +112,8 @@ function EmailVerification() {
             you set out into the world.
           </p>
 
-        </div>
-
-      </section>
+        
+      </AuthVisual>
 
 
       {/* ==================================================

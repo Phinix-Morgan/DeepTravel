@@ -36,6 +36,7 @@ const blank = {
   hasLimit: true,
   maxGroupSize: "",
   status: "draft",
+  featured: false,
   accommodationName: "",
   accommodationDescription: "",
   breakfast: false,
@@ -161,6 +162,7 @@ export default function AdminPackages() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [togglingFeaturedId, setTogglingFeaturedId] = useState(null);
 
   const load = useCallback(
     async (page = 1) => {
@@ -247,6 +249,9 @@ export default function AdminPackages() {
 
       status:
         packageItem.status || "draft",
+
+      featured:
+        packageItem.featured || false,
 
       accommodationName:
         packageItem.accommodation?.name ||
@@ -552,6 +557,8 @@ export default function AdminPackages() {
 
       status: form.status,
 
+      featured: form.featured,
+
       accommodation: {
         included: true,
 
@@ -643,6 +650,93 @@ export default function AdminPackages() {
     }
   }
 
+  const toggleFeatured = useCallback(
+    async (packageItem, event) => {
+      event.stopPropagation();
+
+      if (togglingFeaturedId) {
+        return;
+      }
+
+      const nextFeatured =
+        !packageItem.featured;
+
+      setItems((current) =>
+        current.map((item) =>
+          item._id === packageItem._id
+            ? {
+                ...item,
+                featured: nextFeatured,
+              }
+            : item,
+        ),
+      );
+
+      setTogglingFeaturedId(
+        packageItem._id,
+      );
+
+      try {
+        const response =
+          await updateAdminPackage(
+            packageItem._id,
+            { featured: nextFeatured },
+            token,
+          );
+
+        const evicted = Array.isArray(
+          response?.evicted,
+        )
+          ? response.evicted
+          : [];
+
+        if (evicted.length > 0) {
+          const evictedIds = evicted.map(
+            (item) => item._id,
+          );
+
+          setItems((current) =>
+            current.map((item) =>
+              evictedIds.includes(
+                item._id,
+              )
+                ? {
+                    ...item,
+                    featured: false,
+                  }
+                : item,
+            ),
+          );
+        }
+
+        toast.success(
+          nextFeatured
+            ? evicted.length > 0
+              ? `Package featured — replaced ${evicted.map((item) => `"${item.title}"`).join(", ")}.`
+              : "Package featured on homepage."
+            : "Package removed from homepage.",
+        );
+      } catch (error) {
+        setItems((current) =>
+          current.map((item) =>
+            item._id === packageItem._id
+              ? {
+                  ...item,
+                  featured:
+                    packageItem.featured,
+                }
+              : item,
+          ),
+        );
+
+        toast.error(error.message);
+      } finally {
+        setTogglingFeaturedId(null);
+      }
+    },
+    [togglingFeaturedId, token, toast],
+  );
+
   return (
     <section className="admin-page">
       <PageHeading
@@ -733,6 +827,50 @@ export default function AdminPackages() {
               />
             ),
           },
+
+          {
+            key: "featured",
+            title: "Featured",
+            render: (row) => (
+              <button
+                type="button"
+                className={`dt-featured-toggle ${
+                  row.featured
+                    ? "dt-featured-toggle--on"
+                    : "dt-featured-toggle--off"
+                }`}
+                onClick={(event) =>
+                  toggleFeatured(
+                    row,
+                    event,
+                  )
+                }
+                disabled={
+                  togglingFeaturedId ===
+                  row._id
+                }
+                aria-pressed={
+                  row.featured
+                }
+                title={
+                  row.featured
+                    ? "Remove from homepage"
+                    : "Show on homepage"
+                }
+              >
+                <span
+                  className="dt-featured-toggle__track"
+                  aria-hidden="true"
+                >
+                  <span className="dt-featured-toggle__knob" />
+                </span>
+
+                {row.featured
+                  ? "Featured"
+                  : "Off"}
+              </button>
+            ),
+          },
         ]}
       />
 
@@ -815,6 +953,16 @@ export default function AdminPackages() {
               />
             </FormField>
           </div>
+
+          <label className="admin-check">
+            <input
+              name="featured"
+              type="checkbox"
+              checked={form.featured}
+              onChange={change}
+            />
+            Show on homepage
+          </label>
 
           <FormField
             label="Title"

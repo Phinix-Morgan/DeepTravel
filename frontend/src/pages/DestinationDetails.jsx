@@ -165,21 +165,6 @@ function DestinationDetails() {
 
           <div className="destination-detail__hero-copy">
 
-            <Link
-              to="/explore"
-              className="destination-detail__back"
-            >
-              <span aria-hidden="true">
-                ←
-              </span>
-
-              All destinations
-            </Link>
-
-            <span className="eyebrow">
-              {destination.country}
-            </span>
-
             <h1 className="display-xl">
               {destination.name}
             </h1>

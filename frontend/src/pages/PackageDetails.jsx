@@ -579,26 +579,7 @@ function PackageDetails() {
 
         <div className="content-width package-details__hero-content">
 
-          <Link
-            to={
-              destination?._id
-                ? `/explore/${destination._id}`
-                : "/explore"
-            }
-            className="package-details__back"
-          >
-            ← Back to destination
-          </Link>
-
           <div className="package-details__hero-copy">
-
-            <span className="eyebrow">
-              {destination.name ||
-                "Hubsafari"}
-              {destination.country
-                ? ` · ${destination.country}`
-                : ""}
-            </span>
 
             <h1>
               {tourPackage.title}

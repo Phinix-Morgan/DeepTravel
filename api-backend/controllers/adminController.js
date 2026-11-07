@@ -10,6 +10,7 @@ const CustomTripRequest = require("../models/CustomTripRequest");
 const { cancelBookingById } = require("../services/bookingCancellationService");
 
 const PACKAGE_STATUSES = ["draft", "active", "inactive"];
+const MAX_FEATURED_PACKAGES = 3;
 const DEPARTURE_STATUSES = ["scheduled", "open", "full", "cancelled", "completed"];
 const BOOKING_STATUSES = ["pending", "confirmed", "cancelled", "completed"];
 const PAYMENT_STATUSES = ["pending", "paid", "failed", "refunded"];
@@ -18,7 +19,7 @@ const SAFE_USER_FIELDS = "name email authProvider emailVerified role createdAt u
 const ALLOWED_PACKAGE_FIELDS = [
   "destination", "title", "description", "imageUrl", "duration", "pricePerPerson",
   "groupLimit", "accommodation", "meals", "transportation", "activities", "itinerary",
-  "inclusions", "exclusions", "status",
+  "inclusions", "exclusions", "status", "featured",
 ];
 
 function isValidId(id) {
@@ -50,6 +51,30 @@ function assignAllowed(document, body, fields) {
   fields.forEach((field) => {
     if (hasOwn(body, field)) document[field] = body[field];
   });
+}
+
+// Enforces the featured slot limit: at most MAX_FEATURED_PACKAGES packages can be
+// featured at once. Featuring a new package evicts the oldest featured one(s);
+// "oldest" is tracked by featuredAt (legacy featured docs without a timestamp
+// sort first). Must run before assignAllowed so the original featured value
+// is still readable on the document.
+async function applyFeaturedAssignment(document, body, { isNew = false } = {}) {
+  if (!hasOwn(body, "featured")) return { evicted: [] };
+
+  if (body.featured === true) {
+    if (!isNew && document.featured) return { evicted: [] };
+    const filter = { featured: true };
+    if (document._id) filter._id = { $ne: document._id };
+    const occupied = await TourPackage.find(filter).sort({ featuredAt: 1, createdAt: 1 }).select("_id title").lean();
+    document.featuredAt = new Date();
+    const evicted = occupied.slice(0, Math.max(occupied.length + 1 - MAX_FEATURED_PACKAGES, 0));
+    if (evicted.length === 0) return { evicted: [] };
+    await TourPackage.updateMany({ _id: { $in: evicted.map((item) => item._id) } }, { $set: { featured: false, featuredAt: null } });
+    return { evicted };
+  }
+
+  document.featuredAt = null;
+  return { evicted: [] };
 }
 
 function handleError(res, error, fallback) {
@@ -207,8 +232,9 @@ async function createPackage(req, res) {
     if (!await ensureDestination(req.body.destination, res)) return;
     if (hasOwn(req.body, "status") && !PACKAGE_STATUSES.includes(req.body.status)) return res.status(400).json({ message: "Invalid package status." });
     const values = {}; assignAllowed(values, req.body, ALLOWED_PACKAGE_FIELDS);
+    const { evicted } = await applyFeaturedAssignment(values, req.body, { isNew: true });
     const tourPackage = await TourPackage.create(values);
-    return res.status(201).json({ message: "Tour package created successfully.", package: tourPackage });
+    return res.status(201).json({ message: "Tour package created successfully.", package: tourPackage, evicted });
   } catch (error) { return handleError(res, error, "Unable to create tour package."); }
 }
 
@@ -219,9 +245,10 @@ async function updatePackage(req, res) {
     if (hasOwn(req.body, "status") && !PACKAGE_STATUSES.includes(req.body.status)) return res.status(400).json({ message: "Invalid package status." });
     const tourPackage = await TourPackage.findById(req.params.id);
     if (!tourPackage) return res.status(404).json({ message: "Tour package not found." });
+    const { evicted } = await applyFeaturedAssignment(tourPackage, req.body);
     assignAllowed(tourPackage, req.body, ALLOWED_PACKAGE_FIELDS);
     await tourPackage.save();
-    return res.status(200).json({ message: "Tour package updated successfully.", package: tourPackage });
+    return res.status(200).json({ message: "Tour package updated successfully.", package: tourPackage, evicted });
   } catch (error) { return handleError(res, error, "Unable to update tour package."); }
 }
 

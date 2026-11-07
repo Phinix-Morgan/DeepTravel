@@ -170,6 +170,16 @@ const tourPackageSchema = new mongoose.Schema(
       default: [],
     },
 
+    featured: {
+      type: Boolean,
+      default: false,
+    },
+
+    featuredAt: {
+      type: Date,
+      default: null,
+    },
+
     status: {
       type: String,
       enum: ["draft", "active", "inactive"],

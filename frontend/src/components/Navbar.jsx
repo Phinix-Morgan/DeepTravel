@@ -6,6 +6,7 @@ import {
 import {
   Link,
   NavLink,
+  useLocation,
   useNavigate,
 } from "react-router-dom";
 
@@ -30,6 +31,7 @@ const navItems = [
 ];
 
 function Navbar() {
+  const location = useLocation();
   const navigate = useNavigate();
   const [mobileMenuOpen, setMobileMenuOpen] =
     useState(false);
@@ -101,8 +103,19 @@ function Navbar() {
       .charAt(0)
       .toUpperCase() || "U";
 
+  // Pages whose top area is a full-bleed photo
+  // get a transparent navbar with light text.
+  const overlayPages = ["/"];
+  const isOverlay = overlayPages.includes(
+    location.pathname
+  );
+
+  const navbarClass = isOverlay
+    ? "navbar navbar--overlay"
+    : "navbar";
+
   return (
-    <header className="navbar">
+    <header className={navbarClass}>
       <div className="navbar__inner">
 
         {/* ==================================================

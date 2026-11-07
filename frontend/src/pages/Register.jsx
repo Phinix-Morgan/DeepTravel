@@ -7,9 +7,8 @@ import {
 import { useAuth } from "../context/AuthContext";
 import { getGoogleLoginUrl } from "../services/auth";
 
-import heroImage from "../assets/auth-hero.png";
-
 import "../styles/auth.css";
+import AuthVisual from "../components/AuthVisual";
 
 function Register() {
   const navigate = useNavigate();
@@ -173,19 +172,7 @@ function Register() {
           VISUAL
           ================================================== */}
 
-      <section className="auth-page__visual">
-
-        <div className="auth-page__visual-image">
-          <img
-            src={heroImage}
-            alt="Mountain landscape at dusk"
-          />
-        </div>
-
-        <div className="auth-page__visual-overlay" />
-
-        <div className="auth-page__visual-content auth-page__visual-content--register">
-
+      <AuthVisual variant="register">
           <p className="eyebrow">
             Hubsafari
           </p>
@@ -204,9 +191,8 @@ function Register() {
             worth remembering.
           </p>
 
-        </div>
-
-      </section>
+        
+      </AuthVisual>
 
 
       {/* ==================================================

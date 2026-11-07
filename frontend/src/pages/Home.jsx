@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import FeaturedDestinations from "../components/FeaturedDestinations";
+import FeaturedPackages from "../components/FeaturedPackages";
 
 function Home() {
   return (
@@ -66,10 +66,10 @@ function Home() {
       </section>
 
       {/* ─────────────────────────────────────
-          FEATURED DESTINATIONS
+          FEATURED PACKAGES
       ───────────────────────────────────── */}
 
-      <FeaturedDestinations />
+      <FeaturedPackages />
 
       {/* ─────────────────────────────────────
           TRAVEL PHILOSOPHY

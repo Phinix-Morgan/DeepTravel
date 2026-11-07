@@ -291,10 +291,6 @@ function Explore() {
 
                         <div>
 
-                          <span className="explore-card__region">
-                            {destination.country}
-                          </span>
-
                           <h3>
                             {destination.name}
                           </h3>

@@ -1,5 +1,5 @@
 .custom-trip-page { min-height: 100vh; background: var(--color-bg); }
-.custom-trip-hero { padding: 11rem 0 5rem; border-bottom: 1px solid var(--color-border); background: radial-gradient(circle at 78% 40%, rgba(217,181,109,.1), transparent 32%), var(--color-bg); }
+.custom-trip-hero { padding: 11rem 0 5rem; border-bottom: 1px solid var(--color-border); background: radial-gradient(circle at 78% 40%, color-mix(in srgb, var(--color-accent) 10%, transparent), transparent 32%), var(--color-bg); }
 .custom-trip-hero h1 { margin-top: 1rem; }
 .custom-trip-hero p { max-width: 580px; margin-top: 1.5rem; color: var(--color-text-muted); line-height: 1.75; }
 .custom-trip-hero--compact { padding-bottom: 3.5rem; }
@@ -18,9 +18,9 @@
 .custom-trip-form__package-note { margin: 1rem 0 0; color: var(--color-text-muted); font-size: .8rem; }
 .custom-trip-form__actions { display: flex; align-items: center; gap: 1.25rem; margin-top: 2.5rem; }
 .custom-trip-form__actions a { color: var(--color-text-muted); font-size: .82rem; text-decoration: underline; text-underline-offset: 4px; }
-.custom-trip-alert, .custom-trip-success { display: flex; justify-content: space-between; gap: 1rem; margin-bottom: 1.5rem; padding: 1rem 1.2rem; border: 1px solid rgba(212,119,119,.35); background: rgba(212,119,119,.08); color: var(--color-text-soft); font-size: .85rem; }
+.custom-trip-alert, .custom-trip-success { display: flex; justify-content: space-between; gap: 1rem; margin-bottom: 1.5rem; padding: 1rem 1.2rem; border: 1px solid color-mix(in srgb, var(--color-danger) 35%, transparent); background: color-mix(in srgb, var(--color-danger) 8%, transparent); color: var(--color-text-soft); font-size: .85rem; }
 .custom-trip-alert button { padding: 0; border: 0; background: transparent; color: var(--color-accent); font: inherit; text-decoration: underline; }
-.custom-trip-success { border-color: rgba(120,184,154,.35); background: rgba(120,184,154,.08); }
+.custom-trip-success { border-color: color-mix(in srgb, var(--color-success) 35%, transparent); background: color-mix(in srgb, var(--color-success) 8%, transparent); }
 .custom-trip-loading { display: grid; gap: 1.5rem; padding-top: 5rem; }
 .custom-trip-details { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(300px, .75fr); gap: 2rem; align-items: start; }
 .custom-trip-details__main { display: grid; gap: 2rem; }

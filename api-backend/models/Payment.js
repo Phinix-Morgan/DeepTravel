@@ -193,6 +193,10 @@ paymentSchema.index(
     booking: 1,
   },
   {
+    // Explicit name: without one, Mongoose sees two unnamed
+    // indexes on {"booking":1} (this one and the field-level
+    // index: true) and warns about a duplicate schema index.
+    name: "unique_pending_payment_per_booking",
     unique: true,
     partialFilterExpression: {
       status: "pending",

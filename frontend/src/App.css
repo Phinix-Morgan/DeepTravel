@@ -1,202 +1,3 @@
-.counter {
-  font-size: 16px;
-  padding: 5px 10px;
-  border-radius: 5px;
-  color: var(--accent);
-  background: var(--accent-bg);
-  border: 2px solid transparent;
-  transition: border-color 0.3s;
-  margin-bottom: 24px;
-
-  &:hover {
-    border-color: var(--accent-border);
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-  }
-}
-
-.hero {
-  position: relative;
-
-  .base,
-  .framework,
-  .vite {
-    inset-inline: 0;
-    margin: 0 auto;
-  }
-
-  .base {
-    width: 170px;
-    position: relative;
-    z-index: 0;
-  }
-
-  .framework,
-  .vite {
-    position: absolute;
-  }
-
-  .framework {
-    z-index: 1;
-    top: 34px;
-    height: 28px;
-    transform:
-      perspective(2000px)
-      rotateZ(300deg)
-      rotateX(44deg)
-      rotateY(39deg)
-      scale(1.4);
-  }
-
-  .vite {
-    z-index: 0;
-    top: 107px;
-    height: 26px;
-    width: auto;
-    transform:
-      perspective(2000px)
-      rotateZ(300deg)
-      rotateX(40deg)
-      rotateY(39deg)
-      scale(0.8);
-  }
-}
-
-#center {
-  display: flex;
-  flex-direction: column;
-  gap: 25px;
-  place-content: center;
-  place-items: center;
-  flex-grow: 1;
-
-  @media (max-width: 1024px) {
-    padding: 32px 20px 24px;
-    gap: 18px;
-  }
-}
-
-#next-steps {
-  display: flex;
-  border-top: 1px solid var(--border);
-  text-align: left;
-
-  & > div {
-    flex: 1 1 0;
-    padding: 32px;
-
-    @media (max-width: 1024px) {
-      padding: 24px 20px;
-    }
-  }
-
-  .icon {
-    margin-bottom: 16px;
-    width: 22px;
-    height: 22px;
-  }
-
-  @media (max-width: 1024px) {
-    flex-direction: column;
-    text-align: center;
-  }
-}
-
-#docs {
-  border-right: 1px solid var(--border);
-
-  @media (max-width: 1024px) {
-    border-right: none;
-    border-bottom: 1px solid var(--border);
-  }
-}
-
-#next-steps ul {
-  list-style: none;
-  padding: 0;
-  display: flex;
-  gap: 8px;
-  margin: 32px 0 0;
-
-  .logo {
-    height: 18px;
-  }
-
-  a {
-    color: var(--text-h);
-    font-size: 16px;
-    border-radius: 6px;
-    background: var(--social-bg);
-    display: flex;
-    padding: 6px 12px;
-    align-items: center;
-    gap: 8px;
-    text-decoration: none;
-    transition: box-shadow 0.3s;
-
-    &:hover {
-      box-shadow: var(--shadow);
-    }
-
-    .button-icon {
-      height: 18px;
-      width: 18px;
-    }
-  }
-
-  @media (max-width: 1024px) {
-    margin-top: 20px;
-    flex-wrap: wrap;
-    justify-content: center;
-
-    li {
-      flex: 1 1 calc(50% - 8px);
-    }
-
-    a {
-      width: 100%;
-      justify-content: center;
-      box-sizing: border-box;
-    }
-  }
-}
-
-#spacer {
-  height: 88px;
-  border-top: 1px solid var(--border);
-
-  @media (max-width: 1024px) {
-    height: 48px;
-  }
-}
-
-.ticks {
-  position: relative;
-  width: 100%;
-
-  &::before,
-  &::after {
-    content: '';
-    position: absolute;
-    top: -4.5px;
-    border: 5px solid transparent;
-  }
-
-  &::before {
-    left: 0;
-    border-left-color: var(--border);
-  }
-
-  &::after {
-    right: 0;
-    border-right-color: var(--border);
-  }
-}
-
-
 /* =========================================================
    HUBSAFARI NAVBAR
    ========================================================= */
@@ -210,12 +11,24 @@
 
   z-index: 1000;
 
-  /*
-   * Navbar floats over the hero image.
-   */
+  background: var(--color-surface-glass);
+  border-bottom: 1px solid var(--color-border);
+
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+/*
+ * Variant for pages whose top area is a photo
+ * (e.g. the Home hero): navbar floats transparently
+ * and all text stays light.
+ */
+.navbar--overlay {
   background: transparent;
-  border: none;
-  box-shadow: none;
+  border-color: transparent;
+
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 
 .navbar__inner {
@@ -229,7 +42,6 @@
   align-items: center;
 }
 
-
 /* =========================================================
    BRAND
    ========================================================= */
@@ -239,11 +51,11 @@
   align-items: center;
   gap: 10px;
 
-  color: var(--text-h);
+  color: var(--color-text);
   text-decoration: none;
 
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: 0.18em;
 
   transition: opacity 0.25s ease;
@@ -269,7 +81,7 @@
 .navbar__link {
   position: relative;
 
-  color: rgba(255, 255, 255, 0.82);
+  color: var(--color-text-soft);
   text-decoration: none;
 
   font-size: 13px;
@@ -282,11 +94,11 @@
 }
 
 .navbar__link:hover {
-  color: #ffffff;
+  color: var(--color-text);
 }
 
 .navbar__link--active {
-  color: #ffffff;
+  color: var(--color-text);
 }
 
 .navbar__link--active::after {
@@ -298,23 +110,35 @@
   right: 0;
   bottom: -8px;
 
-  height: 1px;
+  height: 2px;
 
-  background: var(--accent);
+  border-radius: var(--radius-pill, 999px);
+
+  background: var(--color-accent);
 }
-
 
 /* =========================================================
    NAVBAR ACTIONS
    ========================================================= */
 
+/*
+ * The user cluster (chip + logout) hangs off the right edge of
+ * the viewport instead of the 1200px container, so it sits in
+ * the page's right corner while keeping a small gap from the
+ * absolute edge. Anchored to .navbar, the nearest positioned
+ * ancestor; on mobile this block is display: none anyway.
+ */
 .navbar__actions {
+  position: absolute;
+  top: 50%;
+  right: 32px;
+
+  transform: translateY(-50%);
+
   display: flex;
   align-items: center;
-  justify-self: end;
   gap: 16px;
 }
-
 
 /* =========================================================
    AUTHENTICATED USER
@@ -322,11 +146,15 @@
 
 .navbar__user {
   display: flex;
-  align-items: center;
+  align-items: stretch;
 
-  gap: 10px;
+  min-height: 32px;
 
-  color: #ffffff;
+  border: 1px solid var(--color-border-strong);
+
+  overflow: hidden;
+
+  color: var(--color-text);
   text-decoration: none;
 
   font-size: 13px;
@@ -338,74 +166,55 @@
   opacity: 0.85;
 }
 
-
 /* =========================================================
-   USER AVATAR
+   USER INITIAL CELL
+   Left segment of the user chip; its right border is the
+   separation line between the initial and the name.
    ========================================================= */
 
 .navbar__user-avatar {
-  width: 30px;
-  height: 30px;
-
-  min-width: 30px;
-  min-height: 30px;
-
-  flex: 0 0 30px;
-
   display: flex;
   align-items: center;
-  justify-content: center;
 
-  margin: 0;
-  padding: 0;
+  padding: 0 10px;
 
-  /*
-   * Same visual language as the Hubsafari D logo.
-   */
-  border: 1px solid rgba(255, 255, 255, 0.45);
-  border-radius: 50%;
+  border-right: 1px solid var(--color-border-strong);
 
-  background: transparent;
-
-  color: #ffffff;
+  color: var(--color-text);
 
   font-size: 11px;
   font-weight: 600;
   line-height: 1;
 
-  text-align: center;
-
   box-sizing: border-box;
-
-  overflow: hidden;
 }
-
 
 /* =========================================================
    USER NAME
    ========================================================= */
 
 .navbar__user-name {
-  display: inline-block;
+  display: flex;
+  align-items: center;
+
+  padding: 0 12px 0 10px;
 
   white-space: nowrap;
 
-  color: #ffffff;
+  color: var(--color-text);
 
   line-height: 1.2;
 }
-
 
 /* =========================================================
    AUTH LOADING
    ========================================================= */
 
 .navbar__auth-loading {
-  color: rgba(255, 255, 255, 0.7);
+  color: var(--color-text-muted);
 
   font-size: 13px;
 }
-
 
 /* =========================================================
    LOGIN / LOGOUT
@@ -417,11 +226,63 @@
 }
 
 .navbar .btn-ghost {
-  color: #ffffff;
+  color: var(--color-text-soft);
 }
 
 .navbar .btn-ghost:hover {
-  color: #ffffff;
+  color: var(--color-text);
+}
+
+/* ├── overlay variant: white-on-photo ──┤ */
+
+.navbar--overlay .navbar__brand {
+  color: var(--color-on-photo);
+}
+
+.navbar--overlay .navbar__link {
+  color: color-mix(in srgb, var(--color-on-photo) 85%, transparent);
+}
+
+.navbar--overlay .navbar__link:hover,
+.navbar--overlay .navbar__link--active {
+  color: var(--color-on-photo);
+}
+
+.navbar--overlay .navbar__link--active::after {
+  background: var(--color-accent-bright);
+}
+
+.navbar--overlay .navbar__user,
+.navbar--overlay .navbar__user-name {
+  color: var(--color-on-photo);
+}
+
+.navbar--overlay .navbar__user {
+  border-color: color-mix(in srgb, var(--color-on-photo) 45%, transparent);
+}
+
+.navbar--overlay .navbar__user-avatar {
+  border-right-color: color-mix(in srgb, var(--color-on-photo) 45%, transparent);
+  color: var(--color-on-photo);
+}
+
+.navbar--overlay .navbar__auth-loading {
+  color: color-mix(in srgb, var(--color-on-photo) 70%, transparent);
+}
+
+.navbar--overlay .btn-ghost,
+.navbar--overlay .navbar .btn-ghost {
+  color: var(--color-on-photo);
+}
+
+.navbar--overlay .btn-ghost:hover,
+.navbar--overlay .navbar .btn-ghost:hover {
+  color: var(--color-on-photo);
+}
+
+/* overlay primary button still reads well over photos */
+.navbar--overlay .btn-primary {
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.25);
 }
 
 .navbar__menu-toggle,
@@ -429,7 +290,6 @@
 .navbar__backdrop {
   display: none;
 }
-
 
 /* =========================================================
    NAVBAR RESPONSIVE
@@ -468,13 +328,13 @@
 
     background: transparent;
     box-shadow: none;
-    color: #ffffff;
+    color: var(--color-text);
     cursor: pointer;
   }
 
   .navbar__menu-toggle:hover {
     background: transparent;
-    color: var(--accent);
+    color: var(--color-accent);
   }
 
   .navbar__menu-toggle span {
@@ -482,6 +342,14 @@
     height: 1px;
     display: block;
     background: currentColor;
+  }
+
+  .navbar--overlay .navbar__menu-toggle {
+    color: var(--color-on-photo);
+  }
+
+  .navbar--overlay .navbar__menu-toggle:hover {
+    color: var(--color-accent-bright);
   }
 
   .navbar__backdrop {
@@ -495,7 +363,7 @@
     padding: 0;
 
     border: 0;
-    background: rgba(3, 5, 6, 0.48);
+    background: color-mix(in srgb, var(--color-photo-overlay) 48%, transparent);
     cursor: default;
   }
 
@@ -509,9 +377,13 @@
     display: block;
     padding: 12px 20px 16px;
 
-    border: 1px solid rgba(255, 255, 255, 0.15);
-    background: #0b0e0f;
-    box-shadow: 0 18px 45px rgba(0, 0, 0, 0.28);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg, 1rem);
+    background: var(--color-surface-glass);
+    box-shadow: 0 18px 45px rgba(23, 37, 43, 0.16);
+
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
   }
 
   .navbar__mobile-nav,
@@ -531,7 +403,7 @@
     display: flex;
     align-items: center;
 
-    color: rgba(255, 255, 255, 0.84);
+    color: var(--color-text-soft);
     font-size: 0.9rem;
     text-decoration: none;
   }
@@ -540,11 +412,11 @@
   .navbar__mobile-link:hover,
   .navbar__mobile-actions a:hover,
   .navbar__mobile-logout:hover {
-    color: #ffffff;
+    color: var(--color-text);
   }
 
   .navbar__mobile-link--active {
-    color: var(--accent);
+    color: var(--color-accent);
   }
 
   .navbar__mobile-actions {
@@ -552,7 +424,7 @@
     margin-top: 10px;
     padding-top: 10px;
 
-    border-top: 1px solid rgba(255, 255, 255, 0.13);
+    border-top: 1px solid var(--color-border);
   }
 
   .navbar__mobile-logout {

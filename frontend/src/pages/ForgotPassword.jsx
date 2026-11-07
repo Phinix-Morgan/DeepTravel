@@ -3,9 +3,8 @@ import { Link } from "react-router-dom";
 
 import { forgotPassword } from "../services/auth";
 
-import heroImage from "../assets/auth-hero.png";
-
 import "../styles/auth.css";
+import AuthVisual from "../components/AuthVisual";
 
 function ForgotPassword() {
   const [email, setEmail] = useState("");
@@ -48,17 +47,7 @@ function ForgotPassword() {
 
   return (
     <main className="auth-page">
-      <section className="auth-page__visual">
-        <div className="auth-page__visual-image">
-          <img
-            src={heroImage}
-            alt="Mountain landscape at dusk"
-          />
-        </div>
-
-        <div className="auth-page__visual-overlay" />
-
-        <div className="auth-page__visual-content">
+      <AuthVisual>
           <p className="eyebrow">
             Hubsafari
           </p>
@@ -75,8 +64,8 @@ function ForgotPassword() {
             Don't worry. Your journeys are
             still waiting for you.
           </p>
-        </div>
-      </section>
+        
+      </AuthVisual>
 
       <section className="auth-page__form-panel">
         <div className="auth-page__form-container">
