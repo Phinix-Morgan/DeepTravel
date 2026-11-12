@@ -32,6 +32,37 @@ const {
 const REFRESH_TOKEN_REUSE_DETECTION_WINDOW_MS =
   24 * 60 * 60 * 1000;
 
+// --------------------------------------------------
+// Login Enumeration Resistance
+// --------------------------------------------------
+// DUMMY_PASSWORD_HASH gives unknown-email and
+// no-password login attempts the same full-cost
+// bcrypt compare as real accounts, removing the
+// timing oracle. INVALID_LOGIN_MESSAGE is the one
+// uniform failure response; its Google hint is
+// worded generically so it reveals nothing about
+// the specific account.
+// --------------------------------------------------
+
+const DUMMY_PASSWORD_HASH = bcrypt.hashSync(
+  crypto.randomBytes(24).toString("hex"),
+  12
+);
+
+const INVALID_LOGIN_MESSAGE =
+  "Invalid email or password. If you signed up with Google, use Continue with Google.";
+
+// --------------------------------------------------
+// Per-Account Email Cooldown
+// --------------------------------------------------
+// Resend-verification and forgot-password honor
+// this minimum interval per account by silently
+// skipping the mint-and-send when a fresh token
+// already exists, so no account can be mail-bombed.
+// --------------------------------------------------
+
+const EMAIL_RESEND_COOLDOWN_MS = 60 * 1000;
+
 async function register(req, res) {
   try {
     const { name, email, password } = req.body;
@@ -250,6 +281,29 @@ async function resendVerificationEmail(req, res) {
       );
     }
 
+    // ------------------------------------------------
+    // Per-account cooldown: when a fresh verification
+    // token was just minted, silently skip this
+    // request (same generic response, no email) so
+    // repeating requests cannot mail-bomb the address.
+    // ------------------------------------------------
+
+    const newestVerification =
+      await EmailVerification.findOne({
+        user: user._id,
+      }).sort({ createdAt: -1 });
+
+    if (
+      newestVerification &&
+      Date.now() -
+        newestVerification.createdAt.getTime() <
+        EMAIL_RESEND_COOLDOWN_MS
+    ) {
+      return res.status(200).json(
+        genericResponse
+      );
+    }
+
     // Remove previous verification tokens.
     await EmailVerification.deleteMany({
       user: user._id,
@@ -321,9 +375,25 @@ async function login(req, res) {
       email: normalizedEmail,
     });
 
-    if (!user) {
+    // ------------------------------------------------
+    // Enumeration resistance: every failure path runs
+    // exactly one full-cost bcrypt compare (against a
+    // dummy hash when no real hash exists) and returns
+    // the same uniform response. Account-specific
+    // branches are only reachable after the password
+    // has been proven, so an attacker without the
+    // password can learn nothing about which emails
+    // exist, which use Google, or which are unverified.
+    // ------------------------------------------------
+
+    const passwordMatches = await bcrypt.compare(
+      password,
+      user?.password || DUMMY_PASSWORD_HASH
+    );
+
+    if (!user || !passwordMatches) {
       return res.status(401).json({
-        message: "Invalid email or password.",
+        message: INVALID_LOGIN_MESSAGE,
       });
     }
 
@@ -334,27 +404,10 @@ async function login(req, res) {
       });
     }
 
-    if (!user.password) {
-      return res.status(401).json({
-        message: "Invalid email or password.",
-      });
-    }
-
     if (!user.emailVerified) {
       return res.status(403).json({
         message:
           "Please verify your email before logging in.",
-      });
-    }
-
-    const passwordMatches = await bcrypt.compare(
-      password,
-      user.password
-    );
-
-    if (!passwordMatches) {
-      return res.status(401).json({
-        message: "Invalid email or password.",
       });
     }
 
@@ -922,6 +975,30 @@ async function forgotPassword(req, res) {
     if (
       user.authProvider !== "local" ||
       !user.password
+    ) {
+      return res.status(200).json(
+        genericResponse
+      );
+    }
+
+    // ------------------------------------------------
+    // Per-account cooldown: when a fresh reset token
+    // was just minted, silently skip this request
+    // (same generic response, no email) so repeating
+    // requests cannot mail-bomb the address. The
+    // uniform response keeps account existence hidden.
+    // ------------------------------------------------
+
+    const newestResetToken =
+      await PasswordResetToken.findOne({
+        user: user._id,
+      }).sort({ createdAt: -1 });
+
+    if (
+      newestResetToken &&
+      Date.now() -
+        newestResetToken.createdAt.getTime() <
+        EMAIL_RESEND_COOLDOWN_MS
     ) {
       return res.status(200).json(
         genericResponse

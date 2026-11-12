@@ -25,6 +25,33 @@ const {
 const app = express();
 
 // --------------------------------------------------
+// Trust Proxy
+// --------------------------------------------------
+// Behind the hosting reverse proxy the socket
+// address is the proxy itself, so express-rate-limit
+// would key every client into a single bucket and
+// lock out all auth endpoints globally. Trusting
+// exactly one hop makes req.ip the real client IP.
+// Set TRUST_PROXY to the number of proxy hops if
+// the topology differs.
+// --------------------------------------------------
+
+const trustProxyHops =
+  Number(process.env.TRUST_PROXY);
+
+// 0 is a deliberate setting (direct exposure, no
+// proxy: never trust X-Forwarded-For), so only an
+// unset or invalid value falls back to 1.
+
+app.set(
+  "trust proxy",
+  Number.isInteger(trustProxyHops) &&
+    trustProxyHops >= 0
+    ? trustProxyHops
+    : 1
+);
+
+// --------------------------------------------------
 // Security Middleware
 // --------------------------------------------------
 

@@ -56,6 +56,20 @@ function createTransporter(config) {
     port: config.port,
     secure: config.secure,
     auth: config.auth,
+
+    // ------------------------------------------------
+    // Explicit timeouts: register, resend and
+    // forgot-password all await sendMail, so without
+    // these a hung SMTP server pins those HTTP
+    // requests for nodemailer's multi-minute defaults.
+    // Worst case per request is now bounded ~20s;
+    // every caller already catches delivery failures
+    // and returns its generic response.
+    // ------------------------------------------------
+
+    connectionTimeout: 10_000,
+    greetingTimeout: 10_000,
+    socketTimeout: 20_000,
   });
 }
 

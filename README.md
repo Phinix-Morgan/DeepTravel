@@ -177,7 +177,9 @@ Always run seeds with backend variables for the environment you intend, and neve
 | `JWT_SECRET` | yes | — | Secret used to sign access tokens; rotate periodically and never reuse across environments |
 | `PORT` | no | `5000` | HTTP port exposed by the API |
 | `FRONTEND_URL` | no | `http://localhost:5173` | CORS allowlist origin for cookies-with-credentials requests; also used to build email links |
-| `NODE_ENV` | no | — | Set to `production` in deployments; removes the dev-only mock payment endpoint |
+| `NODE_ENV` | no | — | Set to `production` in deployments; removes the dev-only mock payment endpoint and blocks destructive seed scripts unless `ALLOW_DESTRUCTIVE_SEEDS=true` |
+| `TRUST_PROXY` | no | `1` | Number of reverse-proxy hops in front of the API; rate limiting keys on the real client IP only when this matches the topology |
+| `ALLOW_DESTRUCTIVE_SEEDS` | no | — | Set to `true` (only consciously) to let the destructive seed scripts run against a production `NODE_ENV` |
 | `RAZORPAY_KEY_ID` | yes | — | Razorpay API key ID |
 | `RAZORPAY_KEY_SECRET` | yes | — | Razorpay API secret; used for signing and signature verification |
 | `BOOKING_PAYMENT_TIMEOUT_MINUTES` | no | `15` | Payment window for pending bookings before they expire |
@@ -342,7 +344,7 @@ Started automatically after MongoDB connects (and, for reconciliation, only when
 ## Security
 
 - Passwords hashed with bcrypt (cost 12); password reset and email verification tokens stored hashed and expire in 15 minutes.
-- Short-lived JWT access tokens (Bearer) plus server-side refresh sessions with logout and logout-all; refresh-token rotation is backed by reuse detection — replaying a consumed token revokes every session for that user — and the Google OAuth redirect flow carries and validates a single-use signed-off `state` parameter; rate limiting on all auth-sensitive endpoints (15-minute windows).
+- Short-lived JWT access tokens (Bearer) plus server-side refresh sessions with logout and logout-all; refresh-token rotation is backed by reuse detection — replaying a consumed token revokes every session for that user — and the Google OAuth redirect flow carries and validates a single-use signed-off `state` parameter; rate limiting keys on the real client IP (`trust proxy`) and covers all auth-sensitive endpoints including refresh, email verification and the OAuth callback (15-minute windows); login responses are uniform (full-cost password compare against a dummy hash included) so accounts cannot be enumerated or timed, and verification/reset emails honor a 60-second per-account cooldown against mail-bombing.
 - helmet, strict CORS tied to `FRONTEND_URL`, and body parsing bounded by Express defaults.
 - Razorpay payments verified via HMAC signature and server-side amount checks; refunds verified against provider responses before state changes.
 - No long-lived plaintext secrets in code or the repository; `.env` is git-ignored in both apps.

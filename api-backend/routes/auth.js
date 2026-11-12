@@ -20,6 +20,7 @@ const authMiddleware = require("../middleware/authMiddleware");
 const adminMiddleware = require("../middleware/adminMiddleware");
 const {
   authRateLimiter,
+  refreshRateLimiter,
 } = require("../middleware/rateLimitMiddleware");
 
 const router = express.Router();
@@ -36,6 +37,7 @@ router.post(
 
 router.get(
   "/verify-email/:token",
+  authRateLimiter,
   verifyEmail
 );
 
@@ -89,6 +91,7 @@ router.get(
 
 router.post(
   "/refresh",
+  refreshRateLimiter,
   refreshAccessToken
 );
 
@@ -115,6 +118,7 @@ router.get(
 
 router.get(
   "/google/callback",
+  authRateLimiter,
   googleCallback
 );
 
