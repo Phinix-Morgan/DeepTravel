@@ -11,9 +11,10 @@ const router = express.Router();
 /*
  * GET /api/packages
  *
+ * Returns active packages only.
  * Optional:
  *   ?destination=<destinationId>
- *   ?status=active
+ *   ?featured=true
  */
 router.get("/", getTourPackages);
 

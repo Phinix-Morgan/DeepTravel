@@ -342,7 +342,7 @@ Started automatically after MongoDB connects (and, for reconciliation, only when
 ## Security
 
 - Passwords hashed with bcrypt (cost 12); password reset and email verification tokens stored hashed and expire in 15 minutes.
-- Short-lived JWT access tokens (Bearer) plus server-side refresh sessions with logout and logout-all; rate limiting on all auth-sensitive endpoints (15-minute windows).
+- Short-lived JWT access tokens (Bearer) plus server-side refresh sessions with logout and logout-all; refresh-token rotation is backed by reuse detection — replaying a consumed token revokes every session for that user — and the Google OAuth redirect flow carries and validates a single-use signed-off `state` parameter; rate limiting on all auth-sensitive endpoints (15-minute windows).
 - helmet, strict CORS tied to `FRONTEND_URL`, and body parsing bounded by Express defaults.
 - Razorpay payments verified via HMAC signature and server-side amount checks; refunds verified against provider responses before state changes.
 - No long-lived plaintext secrets in code or the repository; `.env` is git-ignored in both apps.

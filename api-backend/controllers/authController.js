@@ -19,6 +19,19 @@ const {
   clearRefreshTokenCookie,
 } = require("../utils/authTokens");
 
+// --------------------------------------------------
+// Refresh-Token Reuse Detection Window
+// --------------------------------------------------
+// Consumed (soft-revoked) refresh tokens are kept
+// this long so that a replayed token can be
+// recognized and every session for the user
+// revoked. Replays surface within minutes of a
+// theft; 24 hours is comfortably inside that.
+// --------------------------------------------------
+
+const REFRESH_TOKEN_REUSE_DETECTION_WINDOW_MS =
+  24 * 60 * 60 * 1000;
+
 async function register(req, res) {
   try {
     const { name, email, password } = req.body;
@@ -420,6 +433,19 @@ async function googleLogin(req, res) {
       process.env.GOOGLE_CALLBACK_URL
     );
 
+    // ------------------------------------------------
+    // CSRF protection for the OAuth redirect flow:
+    // a random state travels to Google and must come
+    // back unchanged on the callback, matching the
+    // HttpOnly cookie set here. The callback is a
+    // top-level GET navigation, so a "lax" cookie is
+    // delivered in both development and production.
+    // ------------------------------------------------
+
+    const oauthState = crypto
+      .randomBytes(32)
+      .toString("hex");
+
     const authUrl =
       googleClient.generateAuthUrl({
         access_type: "offline",
@@ -430,8 +456,20 @@ async function googleLogin(req, res) {
           "profile",
         ],
 
+        state: oauthState,
+
         prompt: "select_account",
       });
+
+    res.cookie("oauthState", oauthState, {
+      httpOnly: true,
+      secure:
+        process.env.NODE_ENV ===
+        "production",
+      sameSite: "lax",
+      maxAge: 10 * 60 * 1000,
+      path: "/api/auth",
+    });
 
     return res.redirect(authUrl);
   } catch (error) {
@@ -459,7 +497,57 @@ async function googleCallback(req, res) {
       process.env.GOOGLE_CALLBACK_URL
     );
 
-    const { code } = req.query;
+    const { code, state } = req.query;
+
+    const frontendUrl =
+      process.env.FRONTEND_URL ||
+      "http://localhost:5173";
+
+    // ------------------------------------------------
+    // The state cookie is consumed exactly once on
+    // every callback visit, success or failure, so a
+    // captured state value can never be replayed.
+    // ------------------------------------------------
+
+    const clearOAuthStateCookie = () =>
+      res.clearCookie("oauthState", {
+        httpOnly: true,
+        secure:
+          process.env.NODE_ENV ===
+          "production",
+        sameSite: "lax",
+        path: "/api/auth",
+      });
+
+    // ------------------------------------------------
+    // CSRF protection: the state query parameter must
+    // match the HttpOnly cookie set by googleLogin.
+    // A missing, stale or mismatched state means the
+    // redirect did not originate from this
+    // application; refuse the sign-in and send the
+    // browser to the frontend failure panel.
+    // ------------------------------------------------
+
+    const expectedState =
+      req.cookies.oauthState;
+
+    const statesMatch =
+      typeof state === "string" &&
+      typeof expectedState === "string" &&
+      state.length ===
+        expectedState.length &&
+      crypto.timingSafeEqual(
+        Buffer.from(state, "utf8"),
+        Buffer.from(expectedState, "utf8")
+      );
+
+    clearOAuthStateCookie();
+
+    if (!statesMatch) {
+      return res.redirect(
+        `${frontendUrl}/oauth/callback?error=google_signin_failed`
+      );
+    }
 
     if (!code) {
       return res.status(400).json({
@@ -588,10 +676,6 @@ async function googleCallback(req, res) {
      * page will call /api/auth/refresh using the
      * refresh cookie and establish the frontend session.
      */
-    const frontendUrl =
-      process.env.FRONTEND_URL ||
-      "http://localhost:5173";
-
     return res.redirect(
       `${frontendUrl}/oauth/callback`
     );
@@ -633,6 +717,27 @@ async function refreshAccessToken(req, res) {
       });
     }
 
+    // ------------------------------------------------
+    // Reuse detection: a token that has already been
+    // consumed by a rotation or a logout must never
+    // be presented again. Replaying one means the
+    // cookie was stolen, so every session for this
+    // user is revoked and re-login is forced.
+    // ------------------------------------------------
+
+    if (storedToken.revokedAt) {
+      await RefreshToken.deleteMany({
+        user: storedToken.user,
+      });
+
+      clearRefreshTokenCookie(res);
+
+      return res.status(401).json({
+        message:
+          "Session expired due to suspicious activity. Please sign in again.",
+      });
+    }
+
     if (storedToken.expiresAt < new Date()) {
       await RefreshToken.deleteOne({
         _id: storedToken._id,
@@ -657,8 +762,57 @@ async function refreshAccessToken(req, res) {
       });
     }
 
-    await RefreshToken.deleteOne({
-      _id: storedToken._id,
+    // ------------------------------------------------
+    // Rotate by soft-revoking (not deleting) so the
+    // consumed token keeps testifying against replays
+    // for the detection window below. The revokedAt
+    // null precondition makes concurrent refreshes
+    // with the same token single-winner: the loser is
+    // treated exactly like a replayed token.
+    // ------------------------------------------------
+
+    const revocation =
+      await RefreshToken.updateOne(
+        {
+          _id: storedToken._id,
+          revokedAt: null,
+        },
+        {
+          $set: {
+            revokedAt: new Date(),
+          },
+        }
+      );
+
+    if (revocation.matchedCount === 0) {
+      await RefreshToken.deleteMany({
+        user: storedToken.user,
+      });
+
+      clearRefreshTokenCookie(res);
+
+      return res.status(401).json({
+        message:
+          "Session expired due to suspicious activity. Please sign in again.",
+      });
+    }
+
+    // ------------------------------------------------
+    // Opportunistic prune: consumed tokens testify
+    // for 24 hours and are then removed, keeping the
+    // collection bounded. Replay attacks surface
+    // within minutes of the theft, well inside this
+    // window.
+    // ------------------------------------------------
+
+    await RefreshToken.deleteMany({
+      user: user._id,
+      revokedAt: {
+        $lt: new Date(
+          Date.now() -
+            REFRESH_TOKEN_REUSE_DETECTION_WINDOW_MS
+        ),
+      },
     });
 
     const newAccessToken =
@@ -699,9 +853,23 @@ async function logout(req, res) {
       const tokenHash =
         hashRefreshToken(rawRefreshToken);
 
-      await RefreshToken.deleteOne({
-        tokenHash,
-      });
+      // Soft-revoke instead of deleting so the
+      // consumed token keeps testifying against
+      // replays: presenting a logged-out token again
+      // triggers reuse detection and revokes every
+      // session for the user.
+
+      await RefreshToken.updateOne(
+        {
+          tokenHash,
+          revokedAt: null,
+        },
+        {
+          $set: {
+            revokedAt: new Date(),
+          },
+        }
+      );
     }
 
     clearRefreshTokenCookie(res);

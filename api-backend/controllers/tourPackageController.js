@@ -4,24 +4,32 @@ const TourPackage = require("../models/TourPackage");
 /*
  * GET /api/packages
  *
+ * Returns ACTIVE tour packages only.
+ * Draft and inactive packages are never
+ * exposed on public endpoints.
+ *
  * Optional query parameters:
  *
  *   ?destination=<destinationId>
- *   ?status=active
  *   ?featured=true
+ *
+ * The legacy ?status= query parameter is
+ * accepted for backward compatibility but
+ * ignored: the status is always "active".
  *
  * Examples:
  *
  *   GET /api/packages
- *   GET /api/packages?status=active
  *   GET /api/packages?destination=<destinationId>
- *   GET /api/packages?status=active&featured=true
+ *   GET /api/packages?featured=true
  */
 const getTourPackages = async (req, res) => {
   try {
-    const { destination, status, featured } = req.query;
+    const { destination, featured } = req.query;
 
-    const filter = {};
+    const filter = {
+      status: "active",
+    };
 
     if (destination) {
       if (!mongoose.Types.ObjectId.isValid(destination)) {
@@ -31,16 +39,6 @@ const getTourPackages = async (req, res) => {
       }
 
       filter.destination = destination;
-    }
-
-    if (status) {
-      if (!["draft", "active", "inactive"].includes(status)) {
-        return res.status(400).json({
-          message: "Invalid package status.",
-        });
-      }
-
-      filter.status = status;
     }
 
     if (featured === "true") {
@@ -74,7 +72,10 @@ const getTourPackages = async (req, res) => {
 /*
  * GET /api/packages/:id
  *
- * Returns one tour package by ID.
+ * Returns one ACTIVE tour package by ID.
+ * Draft and inactive packages return 404
+ * so unpublished catalog items are not
+ * reachable by direct link.
  */
 const getTourPackageById = async (req, res) => {
   try {
@@ -86,7 +87,10 @@ const getTourPackageById = async (req, res) => {
       });
     }
 
-    const tourPackage = await TourPackage.findById(id)
+    const tourPackage = await TourPackage.findOne({
+      _id: id,
+      status: "active",
+    })
       .populate(
         "destination",
         "name country description imageUrl highlights"
