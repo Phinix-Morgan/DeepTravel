@@ -1,5 +1,25 @@
 require("dotenv").config();
 
+// --------------------------------------------------
+// Destructive-Seed Guard
+// --------------------------------------------------
+// This script deletes existing documents before
+// seeding. It refuses to run when NODE_ENV is
+// production unless ALLOW_DESTRUCTIVE_SEEDS=true
+// is set explicitly.
+// --------------------------------------------------
+
+if (
+  process.env.NODE_ENV === "production" &&
+  process.env.ALLOW_DESTRUCTIVE_SEEDS !== "true"
+) {
+  console.error(
+    "Refusing to run: NODE_ENV is production. Set ALLOW_DESTRUCTIVE_SEEDS=true if you really intend to run this destructive seed against production."
+  );
+
+  process.exit(1);
+}
+
 const mongoose = require("mongoose");
 const Destination = require("../models/Destination");
 

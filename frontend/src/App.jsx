@@ -22,6 +22,7 @@ import TripDetails from "./pages/TripDetails";
 import PackageDetails from "./pages/PackageDetails";
 import CustomTripBuilder from "./pages/CustomTripBuilder";
 import CustomTripDetails from "./pages/CustomTripDetails";
+import NotFound from "./pages/NotFound";
 import AdminRoute from "./components/AdminRoute";
 import AdminLayout from "./layouts/AdminLayout";
 import AdminDashboard from "./pages/admin/AdminDashboard";
@@ -193,6 +194,17 @@ function App() {
             />
 
           </Route>
+
+          {/* ==================================================
+              CATCH-ALL 404
+              Unknown URLs render inside the main layout
+              instead of a blank page.
+              ================================================== */}
+
+          <Route
+            path="*"
+            element={<NotFound />}
+          />
 
         </Route>
 

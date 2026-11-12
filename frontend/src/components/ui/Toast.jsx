@@ -1,4 +1,10 @@
-import React, { createContext, useCallback, useContext, useState } from "react";
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useMemo,
+  useState,
+} from "react";
 
 const ToastContext = createContext(null);
 
@@ -27,14 +33,31 @@ export function ToastProvider({ children }) {
     [removeToast]
   );
 
-  const toastMethods = {
-    toast: addToast,
-    success: (message, title = "Success") => addToast({ type: "success", title, message }),
-    error: (message, title = "Error") => addToast({ type: "error", title, message }),
-    warning: (message, title = "Warning") => addToast({ type: "warning", title, message }),
-    info: (message, title = "Notice") => addToast({ type: "info", title, message }),
-    dismiss: removeToast,
-  };
+  // ------------------------------------------------
+  // The context value must keep a stable identity:
+  // every consumer callback (e.g. admin pages'
+  // data loaders) depends on it, and a new object
+  // per render would cascade re-renders and
+  // refetches through the whole consumer tree on
+  // every toast. addToast/removeToast are stable
+  // useCallbacks, so this memo never changes.
+  // ------------------------------------------------
+
+  const toastMethods = useMemo(
+    () => ({
+      toast: addToast,
+      success: (message, title = "Success") =>
+        addToast({ type: "success", title, message }),
+      error: (message, title = "Error") =>
+        addToast({ type: "error", title, message }),
+      warning: (message, title = "Warning") =>
+        addToast({ type: "warning", title, message }),
+      info: (message, title = "Notice") =>
+        addToast({ type: "info", title, message }),
+      dismiss: removeToast,
+    }),
+    [addToast, removeToast]
+  );
 
   const getIcon = (type) => {
     switch (type) {
