@@ -1,4 +1,5 @@
 import { apiRequest } from "./apiClient";
+import { setCachedSiteSettings } from "./settings";
 
 const query = (params = {}) => {
   const q = new URLSearchParams(
@@ -28,18 +29,40 @@ const request = (
 export const getAdminDashboard = (token) =>
   request("/dashboard", { token });
 
-export const getAdminSettings = (token) =>
-  request("/settings", { token });
+function cacheHeroImageFromAdmin(data) {
+  const heroImageUrl =
+    data?.settings?.heroImageUrl ||
+    data?.defaultHeroImageUrl;
 
-export const updateAdminSettings = (
+  if (heroImageUrl) {
+    setCachedSiteSettings({ heroImageUrl });
+  }
+}
+
+export const getAdminSettings = async (token) => {
+  const data = await request("/settings", {
+    token,
+  });
+
+  cacheHeroImageFromAdmin(data);
+
+  return data;
+};
+
+export const updateAdminSettings = async (
   body,
   token
-) =>
-  request("/settings", {
+) => {
+  const data = await request("/settings", {
     method: "PATCH",
     body,
     token,
   });
+
+  cacheHeroImageFromAdmin(data);
+
+  return data;
+};
 
 export const getAdminDestinations = (
   params,

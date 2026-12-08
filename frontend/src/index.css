@@ -813,6 +813,7 @@ p {
   min-height: 100svh;
   overflow: hidden;
   isolation: isolate;
+  background: var(--color-photo-overlay);
 }
 
 .hero__background {

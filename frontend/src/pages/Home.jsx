@@ -2,14 +2,43 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
 import FeaturedPackages from "../components/FeaturedPackages";
-import { getSiteSettings } from "../services/settings";
+import {
+  DEFAULT_HERO_IMAGE_URL,
+  getCachedSiteSettings,
+  getSiteSettings,
+} from "../services/settings";
 
-const DEFAULT_HERO_IMAGE_URL =
-  "https://images.unsplash.com/photo-1595815771614-ade9d652a65d";
+const PRELOAD_TIMEOUT_MS = 4000;
+
+function preloadImage(url) {
+  return new Promise((resolve) => {
+    const image = new Image();
+    let settled = false;
+
+    const settle = (result) => {
+      if (settled) {
+        return;
+      }
+
+      settled = true;
+      clearTimeout(timeout);
+      resolve(result);
+    };
+
+    const timeout = setTimeout(
+      () => settle("timeout"),
+      PRELOAD_TIMEOUT_MS
+    );
+
+    image.onload = () => settle("loaded");
+    image.onerror = () => settle("error");
+    image.src = url;
+  });
+}
 
 function Home() {
   const [heroImageUrl, setHeroImageUrl] = useState(
-    DEFAULT_HERO_IMAGE_URL
+    () => getCachedSiteSettings()?.heroImageUrl || null
   );
 
   useEffect(() => {
@@ -18,18 +47,46 @@ function Home() {
     async function loadHeroImage() {
       try {
         const settings = await getSiteSettings();
+        const url =
+          settings?.heroImageUrl ||
+          DEFAULT_HERO_IMAGE_URL;
+        const preload = await preloadImage(url);
+
+        if (cancelled) {
+          return;
+        }
 
         if (
-          !cancelled &&
-          settings?.heroImageUrl
+          preload === "error" &&
+          url !== DEFAULT_HERO_IMAGE_URL
         ) {
-          setHeroImageUrl(settings.heroImageUrl);
+          setHeroImageUrl(DEFAULT_HERO_IMAGE_URL);
+        } else {
+          setHeroImageUrl(url);
         }
       } catch (error) {
         console.error(
           "Failed to load hero image:",
           error
         );
+
+        if (
+          cancelled ||
+          getCachedSiteSettings()?.heroImageUrl
+        ) {
+          return;
+        }
+
+        const preload = await preloadImage(
+          DEFAULT_HERO_IMAGE_URL
+        );
+
+        if (
+          !cancelled &&
+          preload !== "error"
+        ) {
+          setHeroImageUrl(DEFAULT_HERO_IMAGE_URL);
+        }
       }
     }
 
@@ -48,10 +105,17 @@ function Home() {
 
       <section className="hero">
         <div className="hero__background">
-          <img
-            src={heroImageUrl}
-            alt="Hubsafari destination landscape"
-          />
+          {heroImageUrl && (
+            <img
+              src={heroImageUrl}
+              alt="Hubsafari destination landscape"
+              onError={() =>
+                setHeroImageUrl(
+                  DEFAULT_HERO_IMAGE_URL
+                )
+              }
+            />
+          )}
         </div>
 
         <div className="hero__overlay" />
