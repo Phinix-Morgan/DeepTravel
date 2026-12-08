@@ -4,7 +4,7 @@ import { Button } from "../components/ui";
 import { useAuth } from "../context/AuthContext";
 import "../styles/admin.css";
 
-const items = [["/admin", "Dashboard"], ["/admin/custom-trips", "Custom Trips"], ["/admin/destinations", "Destinations"], ["/admin/packages", "Packages"], ["/admin/departures", "Departures"], ["/admin/bookings", "Bookings"], ["/admin/payments", "Payments"], ["/admin/users", "Users"]];
+const items = [["/admin", "Dashboard"], ["/admin/homepage", "Home Page"], ["/admin/custom-trips", "Custom Trips"], ["/admin/destinations", "Destinations"], ["/admin/packages", "Packages"], ["/admin/departures", "Departures"], ["/admin/bookings", "Bookings"], ["/admin/payments", "Payments"], ["/admin/users", "Users"]];
 export default function AdminLayout() {
   const [open, setOpen] = useState(false); const { logout, user } = useAuth(); const navigate = useNavigate();
   async function signOut() { await logout(); navigate("/", { replace: true }); }

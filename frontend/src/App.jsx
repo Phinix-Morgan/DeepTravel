@@ -26,6 +26,7 @@ import NotFound from "./pages/NotFound";
 import AdminRoute from "./components/AdminRoute";
 import AdminLayout from "./layouts/AdminLayout";
 import AdminDashboard from "./pages/admin/AdminDashboard";
+import AdminHomepage from "./pages/admin/AdminHomepage";
 import AdminCustomTrips from "./pages/admin/AdminCustomTrips";
 import AdminDestinations from "./pages/admin/AdminDestinations";
 import AdminPackages from "./pages/admin/AdminPackages";
@@ -211,6 +212,7 @@ function App() {
         <Route element={<AdminRoute />}>
           <Route element={<AdminLayout />}>
             <Route path="/admin" element={<AdminDashboard />} />
+            <Route path="/admin/homepage" element={<AdminHomepage />} />
             <Route path="/admin/custom-trips" element={<AdminCustomTrips />} />
             <Route path="/admin/destinations" element={<AdminDestinations />} />
             <Route path="/admin/packages" element={<AdminPackages />} />

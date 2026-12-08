@@ -4,12 +4,15 @@ const authMiddleware = require("../middleware/authMiddleware");
 const adminMiddleware = require("../middleware/adminMiddleware");
 const adminCustomTripRoutes = require("./adminCustomTrips");
 const admin = require("../controllers/adminController");
+const siteSettings = require("../controllers/siteSettingsController");
 
 const router = express.Router();
 
 router.use(authMiddleware, adminMiddleware);
 
 router.get("/dashboard", admin.getDashboard);
+
+router.route("/settings").get(siteSettings.getAdminSettings).patch(siteSettings.updateSettings);
 
 router.route("/destinations").get(admin.listDestinations).post(admin.createDestination);
 router.route("/destinations/:id").get(admin.getDestination).patch(admin.updateDestination).delete(admin.deleteDestination);

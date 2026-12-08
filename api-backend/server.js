@@ -7,6 +7,7 @@ const helmet = require("helmet");
 const cookieParser = require("cookie-parser");
 
 const destinationRoutes = require("./routes/destinations");
+const settingsRoutes = require("./routes/settings");
 const packageRoutes = require("./routes/packages");
 const authRoutes = require("./routes/auth");
 const customTripRoutes = require("./routes/customTrips");
@@ -184,6 +185,15 @@ app.use(
 app.use(
   "/api/destinations",
   destinationRoutes
+);
+
+// --------------------------------------------------
+// Site Settings Routes
+// --------------------------------------------------
+
+app.use(
+  "/api/settings",
+  settingsRoutes
 );
 
 // --------------------------------------------------

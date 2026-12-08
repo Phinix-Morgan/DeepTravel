@@ -1,7 +1,45 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+
 import FeaturedPackages from "../components/FeaturedPackages";
+import { getSiteSettings } from "../services/settings";
+
+const DEFAULT_HERO_IMAGE_URL =
+  "https://images.unsplash.com/photo-1595815771614-ade9d652a65d";
 
 function Home() {
+  const [heroImageUrl, setHeroImageUrl] = useState(
+    DEFAULT_HERO_IMAGE_URL
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadHeroImage() {
+      try {
+        const settings = await getSiteSettings();
+
+        if (
+          !cancelled &&
+          settings?.heroImageUrl
+        ) {
+          setHeroImageUrl(settings.heroImageUrl);
+        }
+      } catch (error) {
+        console.error(
+          "Failed to load hero image:",
+          error
+        );
+      }
+    }
+
+    loadHeroImage();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   return (
     <div className="home">
       {/* ─────────────────────────────────────
@@ -11,8 +49,8 @@ function Home() {
       <section className="hero">
         <div className="hero__background">
           <img
-            src="https://images.unsplash.com/photo-1595815771614-ade9d652a65d"
-            alt="Kashmir mountain landscape"
+            src={heroImageUrl}
+            alt="Hubsafari destination landscape"
           />
         </div>
 

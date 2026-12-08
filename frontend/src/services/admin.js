@@ -28,6 +28,19 @@ const request = (
 export const getAdminDashboard = (token) =>
   request("/dashboard", { token });
 
+export const getAdminSettings = (token) =>
+  request("/settings", { token });
+
+export const updateAdminSettings = (
+  body,
+  token
+) =>
+  request("/settings", {
+    method: "PATCH",
+    body,
+    token,
+  });
+
 export const getAdminDestinations = (
   params,
   token
