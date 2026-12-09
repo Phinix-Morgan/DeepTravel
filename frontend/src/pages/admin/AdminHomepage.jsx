@@ -75,12 +75,13 @@ export default function AdminHomepage() {
         <form className="admin-form" onSubmit={save}>
           <FormField
             label="Hero background image URL"
-            helperText="Paste a direct image URL (http or https). Leave blank to use the default Hubsafari background."
+            helperText="Paste a direct image URL (http or https) or a site path like /images/home-hero.jpg. Leave blank to use the default Hubsafari background."
           >
             <Input
               name="heroImageUrl"
-              type="url"
-              placeholder="https://example.com/hero.jpg"
+              type="text"
+              inputMode="url"
+              placeholder="https://example.com/hero.jpg or /images/home-hero.jpg"
               value={heroImageUrl}
               onChange={(event) => {
                 setHeroImageUrl(event.target.value);

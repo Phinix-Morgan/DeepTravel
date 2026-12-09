@@ -3,9 +3,13 @@ const SiteSetting = require("../models/SiteSetting");
 const SETTINGS_KEY = "site";
 
 const DEFAULT_HERO_IMAGE_URL =
-  "https://images.unsplash.com/photo-1595815771614-ade9d652a65d";
+  "/images/home-hero.jpg";
 
-function isValidWebUrl(value) {
+function isValidImageSource(value) {
+  if (/^\/(?!\/)[^\s\\]+$/.test(value)) {
+    return true;
+  }
+
   try {
     const url = new URL(value);
 
@@ -97,11 +101,11 @@ async function updateSettings(req, res) {
 
     if (
       heroImageUrl &&
-      !isValidWebUrl(heroImageUrl)
+      !isValidImageSource(heroImageUrl)
     ) {
       return res.status(400).json({
         message:
-          "Hero image URL must be a valid http or https URL.",
+          "Hero image URL must be a valid http or https URL or a path starting with /.",
       });
     }
 

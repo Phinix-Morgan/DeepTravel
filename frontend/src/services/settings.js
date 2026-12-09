@@ -1,7 +1,7 @@
 import { apiRequest } from "./apiClient";
 
 export const DEFAULT_HERO_IMAGE_URL =
-  "https://images.unsplash.com/photo-1595815771614-ade9d652a65d";
+  "/images/home-hero.jpg";
 
 const SETTINGS_CACHE_KEY =
   "deeptravel_site_settings";
