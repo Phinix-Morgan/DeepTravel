@@ -1,382 +1,337 @@
 # DeepTravel
 
-DeepTravel (user-facing brand: **Hubsafari**) is a full-stack travel booking platform. Customers browse destinations and tour packages, book seats on scheduled departures, pay through Razorpay, and manage their bookings through a responsive web app. Operators manage the entire catalog, departure schedule, bookings, payments and custom trip requests from an admin panel. The previous version of this project is live in production, so every change to this repository must remain backward compatible and additive.
+**A full-stack travel booking and operations platform for customers and tour operators.**
 
----
+DeepTravel powers the Hubsafari-branded travel experience: discover destinations and packages, reserve seats on scheduled departures, complete checkout, request custom itineraries, and manage trips. A dedicated operator dashboard controls catalog content, departures, quotes, bookings, payments, and users.
 
-## Table of Contents
+[Quick start](#quick-start) · [Configuration](#configuration) · [Architecture](#architecture) · [API reference](#api-reference) · [Deployment](#deployment)
 
-1. [Features](#features)
-2. [Tech Stack](#tech-stack)
-3. [Architecture](#architecture)
-4. [Repository Layout](#repository-layout)
-5. [Getting Started](#getting-started)
-6. [Environment Variables](#environment-variables)
-7. [API Reference](#api-reference)
-8. [Booking, Payment and Refund Lifecycle](#booking-payment-and-refund-lifecycle)
-9. [Background Jobs](#background-jobs)
-10. [Security](#security)
-11. [Deployment](#deployment)
-12. [Operations](#operations)
-13. [Development Notes](#development-notes)
-14. [License](#license)
+## Product capabilities
 
----
-
-## Features
-
-### Customer
-
-- Register with email verification, log in with local or Google credentials, and recover forgotten passwords.
-- Browse and search destinations, tour packages and their scheduled departures.
-- Create pending bookings that hold seats for a limited payment window.
-- Pay securely through Razorpay Checkout with server-verified payment signatures.
-- Cancel bookings; paid bookings trigger an automatic Razorpay refund.
-- Submit custom trip requests, review operator quotes, and accept a quote to proceed.
-- Manage a personal trip dashboard (Confirmed, Cancelled, Completed states).
-
-### Operator / Admin
-
-- Full catalog management: tour packages, destinations and departures.
-- Booking and payment inspection across all users.
-- User management including role updates.
-- Custom trip request handling: status transitions and quote creation or updates.
-- Metrics dashboard summarizing bookings, payments and users.
-
-### Payments and Refunds
-
-- Razorpay order creation, checkout, HMAC signature verification and reconciliation-safe refund processing.
-- Pending bookings expire automatically after the payment window closes and release held seats.
-- Refund lifecycle is tracked per payment (`not_requested`, `requested`, `processing`, `succeeded`, `failed`) and reconciled against Razorpay by a scheduled sweep.
-
----
-
-## Tech Stack
-
-| Layer | Technology |
+| Customer experience | Operator experience |
 | --- | --- |
-| Frontend | React 19, React Router 7, Vite, plain CSS (design tokens in `src/styles/`), oxlint |
-| Backend | Node.js (CommonJS), Express 5, Mongoose 9 |
-| Database | MongoDB |
-| Payments | Razorpay (Live/Test via `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET`) |
-| Email | Nodemailer over SMTP |
-| Auth | JWT access tokens with refresh sessions, bcrypt, Google OAuth (google-auth-library) |
-| Security | helmet, express-rate-limit, strict CORS |
-| Hosting | Both apps on Hostinger (frontend as static Apache hosting, backend as a Node.js app) |
+| Browse destinations, packages, and departures. | Create, update, and remove destinations, packages, and departures. |
+| Register, verify email, sign in with email or Google, and recover passwords. | Manage users and roles, booking records, and payment records. |
+| Reserve available seats and complete Razorpay Checkout. | Review custom-trip requests, issue quotes, and update request status. |
+| View trip status, cancel bookings, and track refund outcomes. | Review operational totals and manage homepage/site settings. |
+| Request a custom trip and accept an eligible quote into a pending booking. | Review expired bookings and refund reconciliation results. |
 
----
-
-## Architecture
-
-```
-                      React SPA (Hostinger)
-                     │  VITE_API_BASE_URL
-                     ▼
-               Express REST API (Hostinger)
-                     │
-     ┌───────────────┼─────────────────────┐
-     ▼               ▼                     ▼
- Auth & users    Catalog & bookings    Payments flow
- (JWT/refresh,   (packages, departures, (Razorpay orders,
-  sessions,       custom trips, admins,  checkout, signature
-  emails)         admin API)             verification, refunds)
-     │               │                     │
-     └───────────────┼─────────────────────┘
-                     ▼
-              MongoDB (Mongoose)
-                     │
-             Background monitors
-     (booking expiry every 60s, refund
-      reconciliation sweep every 5 min)
-```
-
----
-
-## Repository Layout
-
-```
-DeepTravel/
-├── frontend/
-│   ├── index.html
-│   ├── vite.config.js
-│   └── src/
-│       ├── App.jsx                # Route definitions
-│       ├── main.jsx
-│       ├── components/            # Navbar, Footer, route guards, UI kit
-│       ├── context/               # AuthContext (session handling)
-│       ├── pages/                 # Home, Explore, auth pages, trips,
-│       │   ├── admin/             # admin panel pages
-│       │   └── ...
-│       ├── services/              # axios API clients
-│       ├── styles/                # Page-scoped CSS
-│       └── data/, assets/
-└── api-backend/
-    ├── server.js                  # Express app, monitors, route mounting
-    ├── routes/                    # public + protected route definitions
-    ├── controllers/               # request handling per domain
-    ├── services/                  # payment, refund, cancellation, email logic
-    ├── models/                    # Mongoose schemas
-    ├── middleware/                # auth, admin, rate limiting
-    ├── utils/                     # booking expiry helpers, auth token utils
-    └── scripts/                   # database seeding and maintenance scripts
-```
-
----
-
-## Getting Started
+## Quick start
 
 ### Prerequisites
 
-- Node.js 18+ and npm
-- A MongoDB deployment (Atlas or self-hosted)
-- Razorpay account (test keys for local development)
-- An SMTP account for transactional email (verification and password reset)
-- Optional: Google OAuth credentials for Google sign-in
+- Git and npm.
+- **Node.js 22.12+ recommended** (the committed frontend lockfile supports Node 20.19+ on the 20.x line, or 22.12+; Mongoose requires 20.19+). Do not use Node 18.
+- A MongoDB database supporting multi-document transactions: MongoDB Atlas or a self-managed replica set/sharded cluster. A standalone MongoDB server is insufficient for the transactional booking/payment paths.
+- A browser and internet access for integrated services.
+- SMTP credentials for email verification and password reset.
+- Razorpay test credentials to exercise checkout and refunds safely; Google OAuth credentials only for Google sign-in.
 
-### Backend
+### 1. Clone and install
 
 ```bash
+git clone https://github.com/Phinix-Morgan/DeepTravel.git
+cd DeepTravel
 cd api-backend
-npm install
-create .env with the variables listed below, then run:
-npm run dev            # nodemon server, or: npm start
+npm ci
+cd ../frontend
+npm ci
 ```
 
-### Frontend
+Both directories have their own package and lockfile. There is no root workspace install. Use `npm ci` for reproducible dependency installation.
+
+### 2. Configure both applications
+
+Create `api-backend/.env` and `frontend/.env` using the configuration section below. Point the backend to an isolated development database and use payment test keys.
+
+### 3. Start the backend
+
+From `api-backend/` in one terminal:
 
 ```bash
-cd frontend
-npm install
-npm run dev            # vite dev server on http://localhost:5173
-npm run build          # production build (outputs to dist/)
-npm run lint           # oxlint
+npm run dev
 ```
 
-### Seed data (optional)
+The API defaults to [http://localhost:5000](http://localhost:5000). Wait for the **MongoDB Connected** log before testing database-dependent requests. The process also starts booking-expiry and, when configured, refund-reconciliation monitors.
 
-Run from `api-backend` with a valid `MONGO_URI`:
+### 4. Start the frontend
+
+From `frontend/` in a second terminal:
+
+```bash
+npm run dev
+```
+
+Open [http://localhost:5173](http://localhost:5173). Keep both processes running. Stop either with `Ctrl+C`.
+
+### 5. Populate the development catalog (optional)
+
+An empty database has no destinations, tour packages or departures to display. Use the operator interface to create them, or run the included seed scripts in this order from `api-backend/`:
 
 ```bash
 node scripts/seedDestinations.js
 node scripts/seedTourPackages.js
 node scripts/seedDepartures.js
-node scripts/updateDestinationImages.js
 ```
 
-Always run seeds with backend variables for the environment you intend, and never against production unless the data loss/duplication implications are understood.
+> [!WARNING]
+> These seeds delete existing records in their target collections. Use an isolated, disposable development database only. Review scripts and backups before any existing-data operation. Do not enable destructive production seeds.
 
----
+Registration creates ordinary users by default. There is no dedicated first-admin bootstrap tool in the repository. For an authorized development deployment, create and verify your own account, then provision the first administrator by updating that exact account's `role` to `admin` through your MongoDB administration interface. Subsequent role changes can be made via the authenticated admin panel. Never expose administrative database access to end users.
 
-## Environment Variables
+## Configuration
 
-### Backend (`api-backend/.env`)
+### Backend — `api-backend/.env`
 
-| Variable | Required | Default | Description |
-| --- | --- | --- | --- |
-| `MONGO_URI` | yes | — | MongoDB connection string |
-| `JWT_SECRET` | yes | — | Secret used to sign access tokens; rotate periodically and never reuse across environments |
-| `PORT` | no | `5000` | HTTP port exposed by the API |
-| `FRONTEND_URL` | no | `http://localhost:5173` | CORS allowlist origin for cookies-with-credentials requests; also used to build email links |
-| `NODE_ENV` | no | — | Set to `production` in deployments; removes the dev-only mock payment endpoint and blocks destructive seed scripts unless `ALLOW_DESTRUCTIVE_SEEDS=true` |
-| `TRUST_PROXY` | no | `1` | Number of reverse-proxy hops in front of the API; rate limiting keys on the real client IP only when this matches the topology |
-| `ALLOW_DESTRUCTIVE_SEEDS` | no | — | Set to `true` (only consciously) to let the destructive seed scripts run against a production `NODE_ENV` |
-| `RAZORPAY_KEY_ID` | yes | — | Razorpay API key ID |
-| `RAZORPAY_KEY_SECRET` | yes | — | Razorpay API secret; used for signing and signature verification |
-| `BOOKING_PAYMENT_TIMEOUT_MINUTES` | no | `15` | Payment window for pending bookings before they expire |
-| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` / `GOOGLE_CALLBACK_URL` | no | — | Google OAuth sign-in; omit to disable |
-| `EMAIL_HOST` / `EMAIL_PORT` / `EMAIL_USER` / `EMAIL_PASSWORD` / `EMAIL_FROM` | yes* | — | SMTP transport for verification and reset emails (required if registration/password flows are used; misconfiguration returns HTTP 503 for those flows) |
+```dotenv
+NODE_ENV=development
+PORT=5000
+FRONTEND_URL=http://localhost:5173
+TRUST_PROXY=0
+MONGO_URI=mongodb+srv://<user>:<password>@<cluster>/deeptravel_dev
+JWT_SECRET=replace-with-a-long-random-secret
+BOOKING_PAYMENT_TIMEOUT_MINUTES=15
 
-### Frontend (`frontend/.env`)
+EMAIL_HOST=
+EMAIL_PORT=587
+EMAIL_SECURE=false
+EMAIL_USER=
+EMAIL_PASSWORD=
+EMAIL_FROM=
 
-| Variable | Required | Default | Description |
-| --- | --- | --- | --- |
-| `VITE_API_BASE_URL` | yes (prod) | `http://localhost:5000` | Backend API base URL; must point to the deployed API in production builds |
-| `VITE_RAZORPAY_KEY_ID` | yes | — | Public Razorpay key ID used to open Razorpay Checkout in the browser |
+RAZORPAY_KEY_ID=
+RAZORPAY_KEY_SECRET=
 
-> `.env` files are git-ignored. Keep real secrets in the hosting provider's environment configuration, never in the repository.
-
----
-
-## API Reference
-
-Base URL: the deployed API (for local development, `http://localhost:5000`).
-
-### Authentication (`/api/auth`)
-
-| Method | Path | Auth | Description |
-| --- | --- | --- | --- |
-| POST | `/api/auth/register` | public | Register a user and send a verification email (rate-limited) |
-| GET | `/api/auth/verify-email/:token` | public | Verify a registration email token |
-| POST | `/api/auth/resend-verification` | public | Resend the verification email (rate-limited) |
-| POST | `/api/auth/login` | public | Local login; returns access token and sets a refresh session |
-| POST | `/api/auth/refresh` | public (refresh cookie) | Exchange the refresh session for a new access token |
-| POST | `/api/auth/logout` | public (refresh cookie) | Terminate the current refresh session |
-| POST | `/api/auth/logout-all` | bearer | Terminate all of the user's refresh sessions |
-| POST | `/api/auth/forgot-password` | public | Send a password reset link (rate-limited) |
-| POST | `/api/auth/reset-password/:token` | public | Reset the password with a valid token |
-| POST | `/api/auth/change-password` | bearer | Change the password while authenticated |
-| GET | `/api/auth/me` | bearer | Current user profile |
-| GET | `/api/auth/google` | public | Initiate Google OAuth sign-in |
-| GET | `/api/auth/google/callback` | public | Google OAuth callback |
-| GET | `/api/auth/test-admin` | bearer + admin | Admin access smoke-test endpoint |
-
-### Catalog
-
-| Method | Path | Auth | Description |
-| --- | --- | --- | --- |
-| GET | `/api/destinations` | public | List destinations |
-| GET | `/api/destinations/:id` | public | Destination detail |
-| GET | `/api/packages` | public | List packages; supports `?destination=<id>` and `?status=active` |
-| GET | `/api/packages/destination/:destinationId` | public | Active packages for one destination |
-| GET | `/api/packages/:id` | public | Package detail with destination populated |
-| GET | `/api/departures/package/:packageId` | public | Departures for a package |
-| GET | `/api/departures/:id` | public | Departure detail |
-
-### Bookings (`/api/bookings`)
-
-| Method | Path | Auth | Description |
-| --- | --- | --- | --- |
-| POST | `/api/bookings` | bearer | Create a pending booking and hold seats for `BOOKING_PAYMENT_TIMEOUT_MINUTES` |
-| GET | `/api/bookings/my` | bearer | List the current user's bookings |
-| GET | `/api/bookings/:id` | bearer | Booking detail for the owner |
-| PATCH | `/api/bookings/:id/cancel` | bearer | Cancel a booking; releases seats and triggers refund processing for paid bookings |
-
-### Payments (`/api/payments`)
-
-| Method | Path | Auth | Description |
-| --- | --- | --- | --- |
-| POST | `/api/payments/:bookingId` | bearer | Create a Razorpay order for a pending booking |
-| POST | `/api/payments/verify` | bearer | Verify Razorpay checkout signature, record the paid payment, confirm the booking |
-| POST | `/api/payments/:paymentId/mock-success` | bearer (non-production) | Dev/test-only simulated payment; disabled when `NODE_ENV=production` |
-| GET | `/api/payments/:paymentId` | bearer | Payment detail for the owner |
-
-### Custom trips (`/api/custom-trips`)
-
-| Method | Path | Auth | Description |
-| --- | --- | --- | --- |
-| POST | `/api/custom-trips` | bearer | Submit a custom trip request |
-| GET | `/api/custom-trips/my` | bearer | List the current user's custom trip requests |
-| GET | `/api/custom-trips/:id` | bearer | Custom trip request detail for the owner |
-| PATCH | `/api/custom-trips/:id/accept` | bearer | Accept a quoted custom trip request (quotes only; no payments wired for custom trips yet) |
-
-### Admin
-
-| Method | Path | Auth | Description |
-| --- | --- | --- | --- |
-| GET | `/api/admin/dashboard` | bearer + admin | Aggregated metrics |
-| GET | `/api/admin/bookings` | bearer + admin | All bookings |
-| GET | `/api/admin/bookings/:id` | bearer + admin | Booking detail |
-| PATCH | `/api/admin/bookings/:id/status` | bearer + admin | Change booking status |
-| GET | `/api/admin/payments` | bearer + admin | All payments |
-| GET | `/api/admin/payments/:id` | bearer + admin | Payment detail |
-| GET | `/api/admin/users` | bearer + admin | All users |
-| GET | `/api/admin/users/:id` | bearer + admin | User detail |
-| PATCH | `/api/admin/users/:id/role` | bearer + admin | Change a user's role |
-| GET | `/api/admin/custom-trips` | bearer + admin | All custom trip requests |
-| GET | `/api/admin/custom-trips/:id` | bearer + admin | Custom trip detail |
-| PATCH | `/api/admin/custom-trips/:id/status` | bearer + admin | Update request status |
-| PATCH | `/api/admin/custom-trips/:id/quote` | bearer + admin | Create or update a trip quote |
-
-All admin routes are mounted under `/api/admin` (custom trip admin routes are under `/api/admin/custom-trips`) and require both authentication and the admin role.
-
----
-
-## Booking, Payment and Refund Lifecycle
-
-### Booking states
-
-```
-pending ──(verify payment)──▶ confirmed ──(departure day transitions)──▶ completed
-   │  │
-   │  └──(expires before payment)──▶ cancelled   (#1 monitor: seats released)
-   └────(customer cancels)──▶ cancelled           (#2 endpoint: seats released)
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+GOOGLE_CALLBACK_URL=http://localhost:5000/api/auth/google/callback
 ```
 
-- Bookings are created with a human-readable `DT-XXXXXXXX` reference and an `expiresAt` payment deadline (default 15 minutes).
-- While `pending`, seats are held against the departure.
-- Expiry or cancellation releases the held seats and, if the departure is not yet full, reopens it.
+Replace the MongoDB example and credentials with your actual development settings. Generate a random JWT signing secret with `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`.
 
-### Payment states
+| Variable | Purpose |
+| --- | --- |
+| `MONGO_URI` | Required database connection string. |
+| `JWT_SECRET` | Required access-token signing/verification secret. |
+| `PORT` | API port (default 5000). |
+| `FRONTEND_URL` | Exact allowed frontend origin for credentialed CORS and required transactional-email link base. |
+| `TRUST_PROXY` | Number of trusted reverse-proxy hops; explicitly set 0 for direct local exposure and match actual proxy topology when deployed. |
+| `NODE_ENV` | Set to `production` for deployment; enables secure refresh cookies and disables mock payment success. |
+| `BOOKING_PAYMENT_TIMEOUT_MINUTES` | Pending booking payment window (default 15 minutes). |
+| `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USER`, `EMAIL_PASSWORD`, `EMAIL_FROM` | Required for SMTP email workflows, along with `FRONTEND_URL`. |
+| `EMAIL_SECURE` | Enable implicit TLS; port 465 also enables it automatically. Configure per SMTP provider. |
+| `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` | Required for real/test provider checkout and refund operations; not required to browse the catalog. |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_CALLBACK_URL` | Required only for Google OAuth. Register the exact callback URL in your provider configuration. |
 
-`pending → paid | failed` on Razorpay checkout completion, with `refunded` entered by the refund flow.
+### Frontend — `frontend/.env`
 
-- Order creation stores `amount` in rupees along with the Razorpay `order_id`.
-- Checkout verification recomputes the HMAC signature with `RAZORPAY_KEY_SECRET` and compares the Razorpay order amount against the recorded booking total before trusting the payment.
-- If verification can no longer confirm the booking (expired payment window, cancelled booking) *after* Razorpay has captured the funds, the captured amount is refunded automatically and the verify response reports the refund outcome; a concurrent duplicate verification instead returns an idempotent 409 without touching money.
-- The legacy mock-success route is compiled out in production deployments (`NODE_ENV=production`).
-
-### Refund states (`refundStatus` on Payment)
-
+```dotenv
+VITE_API_BASE_URL=http://localhost:5000
+VITE_RAZORPAY_KEY_ID=
 ```
-not_requested ──(cancel a paid booking)──▶ requested ──(Razorpay accepted)──▶ processing ──(processed)──▶ succeeded
-                                     │                                      │
-                                     └──(terminal failure)──▶ failed ───────┴──(failed at provider)──▶ failed
-                                            (manual review, no automated retry)
+
+The frontend appends `/api` to the base URL and uses the public Razorpay key ID for Checkout. Use the matching key ID from the same test/live environment as the API.
+
+Vite variables are embedded in the frontend bundle. **Never put database credentials, JWT secrets, SMTP passwords, Google client secrets, or Razorpay secret keys into frontend variables.** Backend and frontend environment files are ignored by Git.
+
+## Using DeepTravel
+
+1. Explore destinations and available tour packages.
+2. Register and verify your email or sign in through configured Google OAuth.
+3. Select a package, an open departure, and traveler count.
+4. Review the pending booking and complete Razorpay Checkout before its expiry.
+5. Use **Trips** to inspect booking details, payment status, cancellation and refunds.
+6. For a custom itinerary, submit a request, wait for an operator quote, choose an eligible departure, and accept the quote to create a pending booking. Complete payment from the linked trip.
+7. Authorized administrators use `/admin` to manage catalog, quotes, bookings, users, payments and site settings.
+
+Use Razorpay **test mode** for development checks. Authorizing real payments/refunds is not required for local testing.
+
+## Architecture
+
+```mermaid
+flowchart TD
+    C[Customer SPA] --> API[Express API]
+    O[Operator SPA] --> API
+    API --> A[Authentication and authorization]
+    API --> B[Catalog, departures and custom quotes]
+    API --> P[Booking and payment services]
+    A --> DB[(MongoDB)]
+    B --> DB
+    P --> DB
+    A --> SMTP[SMTP / Google OAuth]
+    P --> R[Razorpay orders, verification and refunds]
+    M[Expiry and reconciliation monitors] --> P
+    M --> DB
 ```
 
-- Cancellation of a paid booking atomically *claims* a payment (`refundStatus: requested`) inside the same transaction that cancels the booking, so a crash can never leave a cancelled paid booking without a durable refund intent, and concurrent cancellations cannot double-refund.
-- Razorpay's response (amount, currency, payment id, refund id) is validated before recording `succeeded`; anything unverifiable is parked in `processing` for reconciliation rather than guessed.
-- Refund failure never blocks cancellation; the booking is already cancelled and the refund outcome is reported separately in the cancel response (`refund` object).
+| Layer | Implementation |
+| --- | --- |
+| Frontend | React 19, React Router 7, Vite 8, CSS, Fetch API client, oxlint |
+| Backend | Node.js/CommonJS, Express 5, Mongoose 9 |
+| Persistence | MongoDB schemas, indexes and transactions |
+| Identity | bcrypt, JWT access tokens, rotating hashed refresh sessions, Google OAuth |
+| Integrations | Razorpay, Nodemailer/SMTP |
+| Security middleware | Helmet, credentialed origin-specific CORS, authentication rate limiting |
 
-### Reconciliation sweep
+## Booking, payment and refund lifecycle
 
-The scheduled sweep resolves payments stuck in `requested` or `processing`:
+```mermaid
+flowchart LR
+    A[Open departure] --> B[Pending booking / hold seats]
+    Q[Accepted custom quote] --> B
+    B --> C[Create checkout order]
+    C --> D[Verify captured payment]
+    D --> E[Confirmed booking]
+    B -->|Expires or cancelled| F[Cancelled / release seats]
+    E -->|Cancel paid booking| F
+    F -->|Captured funds| G[Durable refund intent]
+    G --> H[Provider refund and reconciliation]
+    E --> I[Completed]
+```
 
-- Only sweeps payments older than a 3-minute grace window, in batches of 50, oldest first.
-- Fetches the recorded refund by id, or, when the submission outcome is unknown, lists a payment's provider refunds and matches by stored notes or amount.
-- Applies `succeeded` (marks the payment `refunded`), `processing`, or `failed` accordingly; unknown statuses stay in `processing` with a logged warning.
-- If Razorpay reports no matching refund after 30 minutes, the payment is marked `failed` for manual review.
-- The sweep *submits* refunds that are durably claimed (`refundStatus: requested`) but were never sent to Razorpay (for example, a crash between claim and submission) once no provider refund exists for the payment; in every other case it never creates a refund and never retries a `failed` refund — manual retries remain operator-led to avoid duplicate money movement.
+- Bookings store a price snapshot and expiry date. Creation and seat updates use MongoDB transactions; normal bookings and accepted custom quotes reserve departure capacity.
+- Payment creation checks booking status/amount and reuses an eligible existing pending payment. The payment schema tracks unique pending payments.
+- Verification checks the provider signature, order/payment amount, currency and captured status before confirming a booking. Captured payments that cannot confirm an expired or cancelled booking enter the compensating refund flow.
+- Refund intents are claimed durably as part of cancellation, and provider results are validated before updating refund state. Refund status is distinct from booking status: `not_requested`, `requested`, `processing`, `succeeded`, `failed`. Uncertain outcomes require reconciliation rather than an assumed success.
+- Booking expiry checks run every 60 seconds after database connection. With Razorpay credentials, refund reconciliation starts after 30 seconds and repeats every five minutes. Failed refunds require operator review; check the provider before any retry.
 
----
+These mechanisms are designed to reduce overselling, duplicate payment/refund actions, and stranded reservations. They are not a guarantee of financial correctness without integration, concurrency and failure-mode testing.
 
-## Background Jobs
+## API reference
 
-Started automatically after MongoDB connects (and, for reconciliation, only when Razorpay credentials exist):
+Local base URL: `http://localhost:5000`. Protected routes use `Authorization: Bearer <access_token>`; refresh/logout use the HttpOnly refresh cookie. Admin routes require the server-verified admin role.
 
-| Monitor | Interval | Purpose |
+### Public, authentication and catalog
+
+| Method | Path | Purpose |
 | --- | --- | --- |
-| Pending booking expiry | 60 s | Cancels expired pending bookings and releases held seats |
-| Refund reconciliation | 5 min (first run +30 s) | Finalizes refunds left in `requested`/`processing` by confirming provider state |
+| GET | `/`, `/api/test` | Liveness messages (not database readiness). |
+| POST | `/api/auth/register`, `/api/auth/login` | Registration and sign-in. |
+| GET | `/api/auth/verify-email/:token` | Verify email. |
+| POST | `/api/auth/resend-verification`, `/api/auth/forgot-password`, `/api/auth/reset-password/:token` | Verification resend and password recovery. |
+| POST | `/api/auth/refresh`, `/api/auth/logout` | Refresh or terminate session cookie. |
+| GET | `/api/auth/me` | Authenticated user profile. |
+| POST | `/api/auth/logout-all`, `/api/auth/change-password` | Authenticated session/password management. |
+| GET | `/api/auth/google`, `/api/auth/google/callback` | Google OAuth initiation and callback. |
+| GET | `/api/destinations`, `/api/destinations/:id` | Destination catalog. |
+| GET | `/api/packages`, `/api/packages/:id`, `/api/packages/destination/:destinationId` | Active packages; list supports `destination` and `featured` filters. |
+| GET | `/api/departures/package/:packageId`, `/api/departures/:id` | Scheduled departures. |
+| GET | `/api/settings` | Public site settings. |
 
----
+### Authenticated customer workflows
 
-## Security
+| Method | Path | Purpose |
+| --- | --- | --- |
+| POST | `/api/bookings` | Create pending booking with `tourPackage`, `departure`, `travelers`. |
+| GET | `/api/bookings/my`, `/api/bookings/:id` | Own bookings and detail. |
+| PATCH | `/api/bookings/:id/cancel` | Cancel booking; initiate refund when relevant. |
+| POST | `/api/payments/:bookingId` | Create/reuse Razorpay order. |
+| POST | `/api/payments/verify` | Verify checkout with payment ID and provider order/payment/signature fields. |
+| GET | `/api/payments/:paymentId` | Own payment detail. |
+| POST | `/api/custom-trips` | Submit custom trip request. |
+| GET | `/api/custom-trips/my`, `/api/custom-trips/:id` | Own custom requests and detail. |
+| PATCH | `/api/custom-trips/:id/accept` | Accept a quoted request with a `departure` ID; creates a pending booking. |
 
-- Passwords hashed with bcrypt (cost 12); password reset and email verification tokens stored hashed and expire in 15 minutes.
-- Short-lived JWT access tokens (Bearer) plus server-side refresh sessions with logout and logout-all; refresh-token rotation is backed by reuse detection — replaying a consumed token revokes every session for that user — and the Google OAuth redirect flow carries and validates a single-use signed-off `state` parameter; rate limiting keys on the real client IP (`trust proxy`) and covers all auth-sensitive endpoints including refresh, email verification and the OAuth callback (15-minute windows); login responses are uniform (full-cost password compare against a dummy hash included) so accounts cannot be enumerated or timed, and verification/reset emails honor a 60-second per-account cooldown against mail-bombing.
-- helmet, strict CORS tied to `FRONTEND_URL`, and body parsing bounded by Express defaults.
-- Razorpay payments verified via HMAC signature and server-side amount checks; refunds verified against provider responses before state changes.
-- No long-lived plaintext secrets in code or the repository; `.env` is git-ignored in both apps.
+A development-only simulated-payment route exists in the code but is not registered when `NODE_ENV=production`. Use provider test credentials for end-to-end payment verification.
 
----
+### Operator API
+
+All routes below are under `/api/admin` and require authentication and the admin role.
+
+| Resource | Endpoints |
+| --- | --- |
+| Dashboard | GET `/dashboard` |
+| Settings | GET/PATCH `/settings` |
+| Destinations, packages, departures | GET/POST collection; GET/PATCH/DELETE `/:id` |
+| Bookings | GET `/bookings`, `/bookings/:id`; PATCH `/bookings/:id/status` |
+| Payments | GET `/payments`, `/payments/:id` |
+| Users | GET `/users`, `/users/:id`; PATCH `/users/:id/role` |
+| Custom trips | GET `/custom-trips`, `/custom-trips/:id`; PATCH `/custom-trips/:id/status`, `/custom-trips/:id/quote` |
+
+Example smoke check:
+
+```bash
+curl http://localhost:5000/
+curl http://localhost:5000/api/destinations
+```
 
 ## Deployment
 
-- **Frontend (Hostinger, static Apache hosting):** build `frontend/` with `VITE_API_BASE_URL` and `VITE_RAZORPAY_KEY_ID` set to production values, then upload the contents of `dist/` into the domain's `public_html`. The bundled `public/.htaccess` rewrites all non-file requests to `index.html` so React Router deep links keep working; the API must be reachable over HTTPS.
-- **Backend (Hostinger, Node.js app or VPS):** set every backend variable from the table above, with `NODE_ENV=production` and `FRONTEND_URL` pointing to the deployed frontend origin. Razorpay keys must be live keys in production. Ensure the Node process is kept alive by the hosting panel's process manager and restart it after each code change.
-- Database changes introduced by this codebase are additive (new optional fields with defaults); no migrations are required.
-- Deploy order should keep the API and frontend in sync on the shared `VITE_API_BASE_URL` contract — endpoint paths documented above are the stable surface.
+The frontend and API are deployed independently; no Dockerfile or infrastructure provisioning manifest is included.
 
----
+### Frontend (static hosting, including Apache/Hostinger)
 
-## Operations
+1. Set `VITE_API_BASE_URL` to the HTTPS API origin and `VITE_RAZORPAY_KEY_ID` to the matching public key.
+2. From `frontend/`, run:
 
-- On first deploy of the refund feature, watch the service logs for the reconciliation sweep messages (`Refund reconciliation ...`).
-- Stuck-refund runbook: filter `Payment` documents with `refundStatus: "requested"` or `"processing"`; the sweep resolves them automatically when the provider confirms. `failed` records include a `refundFailureReason` and require manual handling (provider dashboard or deliberate codepath) — no automated retry ever issues a refund twice.
-- Booking expiry runs continuously; a large backlog of expired bookings indicates MongoDB or monitor issues that need investigation.
-- Rotating `JWT_SECRET` logs out all users on the next access-token refresh cycle. Plan rotations during low-traffic windows.
+```bash
+npm ci
+npm run build
+```
 
----
+3. Publish the contents of `dist/` (including the bundled `.htaccess` on Apache). Configure a history fallback to `index.html` on other hosts to support React Router deep links.
+4. For a local production-build preview, run `npm run preview`.
 
-## Development Notes
+### Backend (Node.js process)
 
-- Backend scripts: `npm start` (node), `npm run dev` (nodemon). No automated test suite exists yet; changes should at minimum pass `node --check` on touched files and a manual flow test.
-- Frontend scripts: `npm run dev`, `npm run build`, `npm run preview`, `npm run lint` (oxlint; currently warning-level only).
-- API responses like the booking-cancellation route intentionally return additive fields (`refund`, `cancellation`) so existing UI versions keep working.
+From `api-backend/`:
 
----
+```bash
+npm ci --omit=dev
+npm start
+```
 
-## License
+Set production environment variables in the host's secret/config manager before starting. Configure HTTPS, a persistent MongoDB deployment supporting transactions, correct frontend origin, OAuth callback, reverse-proxy hop count, and SMTP/payment credentials. Use a process manager or hosting platform that restarts the Node process after failures.
 
-This project is licensed under the MIT License.
+Refresh cookies use `Secure` and `SameSite=None` in production; test cross-origin cookie behavior in the actual browser/hosting topology. Keep the API and frontend releases compatible. Do not run multiple monitor instances without reviewing coordination and database concurrency behavior.
+
+### Operations
+
+- A successful root liveness response does not prove MongoDB connected; monitor connection logs and catalog queries.
+- Maintain database backups; inspect existing duplicate pending payments before index/schema changes. The maintenance script `scripts/enforceSinglePendingPayment.js` defaults to dry-run; inspect its behavior and back up data before any apply operation.
+- Review `requested`/`processing` refunds and failed records against provider data rather than manually marking payments successful.
+- Keep `NODE_ENV=production`, secrets, CORS and trusted proxies correctly configured. Rate limiting and token rotation are implemented; independent security and payment review remains necessary.
+- No formal migration framework or automated deployment pipeline is included.
+
+## Repository structure
+
+```text
+DeepTravel/
+├── frontend/
+│   ├── public/.htaccess
+│   ├── src/
+│   │   ├── pages/          # Customer, auth and operator screens
+│   │   ├── components/     # Shared UI and route guards
+│   │   ├── context/        # Session state and refresh coordination
+│   │   ├── services/       # Fetch-based API clients
+│   │   └── styles/
+│   ├── package.json
+│   └── package-lock.json
+└── api-backend/
+    ├── server.js           # API, middleware, database and monitors
+    ├── routes/
+    ├── controllers/
+    ├── models/
+    ├── services/           # Payment, cancellation, refunds and email
+    ├── middleware/
+    ├── utils/
+    ├── scripts/            # Seeds and maintenance
+    ├── package.json
+    └── package-lock.json
+```
+
+## Verification checklist
+
+From the frontend directory run `npm run lint` and `npm run build`. The backend `npm test` is a placeholder that exits with an error; no automated backend suite is present in this revision.
+
+In a disposable development database with Razorpay test keys, verify:
+
+- Catalog and deep-link navigation; email login, refresh/logout, password reset and optional Google sign-in.
+- Ordinary user access denied to operator routes; admin role can manage catalog.
+- Booking creation and departure capacity, expiration and cancellation, including concurrent requests.
+- Quote acceptance creates a pending booking and navigates to checkout.
+- Provider checkout verification, duplicate requests, cancellation/refund outcomes and reconciliation after restart.
+
+## License and contributions
+
+Previous documentation declared MIT; no standalone license file is included. See [repository contributors](https://github.com/Phinix-Morgan/DeepTravel/graphs/contributors) for contribution history.
